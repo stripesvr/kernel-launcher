@@ -115,6 +115,130 @@
           ]
         }
       ]
+    },
+    {
+      "id": "gilla",
+      "name": "GILLA",
+      "package": "com.playgilla.gilla",
+      "description": "Mod Menu For GILLA, using Stripes IMGUI",
+      "cover": "games/gilla/cover.webp",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-21",
+          "zip": "https://github.com/stripesvr/kernel-launcher/releases/download/gilla-v1.0.0/mods-1.0.0.zip",
+          "size": 2224040,
+          "sha256": "960599f476c300b517158d0e70b4437cc34ac1f58925c8b2ec175ace4b03965d",
+          "entry": "GillaRootMenu-main/run.sh",
+          "notes": [],
+          "files": [
+            {
+              "name": "GillaRootMenu-main/README.md",
+              "size": 9073
+            },
+            {
+              "name": "GillaRootMenu-main/README.txt",
+              "size": 4434
+            },
+            {
+              "name": "GillaRootMenu-main/build.sh",
+              "size": 1911
+            },
+            {
+              "name": "GillaRootMenu-main/run.sh",
+              "size": 10708
+            },
+            {
+              "name": "GillaRootMenu-main/libs/gilla_injector",
+              "size": 2249232
+            },
+            {
+              "name": "GillaRootMenu-main/libs/libhzos.meta.so",
+              "size": 896128
+            },
+            {
+              "name": "GillaRootMenu-main/src/NOTICE-roboto.txt",
+              "size": 11783
+            },
+            {
+              "name": "GillaRootMenu-main/src/gilla_bypass_table.h",
+              "size": 3586
+            },
+            {
+              "name": "GillaRootMenu-main/src/gilla_mods.h",
+              "size": 35816
+            },
+            {
+              "name": "GillaRootMenu-main/src/injector.c",
+              "size": 29132
+            },
+            {
+              "name": "GillaRootMenu-main/src/menu.cpp",
+              "size": 77896
+            },
+            {
+              "name": "GillaRootMenu-main/src/mr_fonts.h",
+              "size": 467162
+            },
+            {
+              "name": "GillaRootMenu-main/src/mr_ui.h",
+              "size": 64551
+            },
+            {
+              "name": "GillaRootMenu-main/src/swrender.cpp",
+              "size": 14665
+            },
+            {
+              "name": "GillaRootMenu-main/src/swrender.h",
+              "size": 711
+            },
+            {
+              "name": "GillaRootMenu-main/src/imgui/NOTICE-imgui.txt",
+              "size": 1307
+            },
+            {
+              "name": "GillaRootMenu-main/src/imgui/imconfig.h",
+              "size": 11412
+            },
+            {
+              "name": "GillaRootMenu-main/src/imgui/imgui.cpp",
+              "size": 879868
+            },
+            {
+              "name": "GillaRootMenu-main/src/imgui/imgui.h",
+              "size": 376674
+            },
+            {
+              "name": "GillaRootMenu-main/src/imgui/imgui_draw.cpp",
+              "size": 241405
+            },
+            {
+              "name": "GillaRootMenu-main/src/imgui/imgui_internal.h",
+              "size": 271906
+            },
+            {
+              "name": "GillaRootMenu-main/src/imgui/imgui_tables.cpp",
+              "size": 248963
+            },
+            {
+              "name": "GillaRootMenu-main/src/imgui/imgui_widgets.cpp",
+              "size": 519217
+            },
+            {
+              "name": "GillaRootMenu-main/src/imgui/imstb_rectpack.h",
+              "size": 20971
+            },
+            {
+              "name": "GillaRootMenu-main/src/imgui/imstb_textedit.h",
+              "size": 58597
+            },
+            {
+              "name": "GillaRootMenu-main/src/imgui/imstb_truetype.h",
+              "size": 204570
+            }
+          ]
+        }
+      ]
     }
   ]
 }
