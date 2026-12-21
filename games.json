@@ -538,6 +538,94 @@
           ]
         }
       ]
+    },
+    {
+      "id": "gorilla-tag",
+      "name": "Gorilla Tag",
+      "package": "com.anotheraxiom.gorillatag",
+      "description": "Mod Menu II Stupid",
+      "cover": "games/gorilla-tag/cover.webp",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-21",
+          "zip": "https://github.com/stripesvr/kernel-launcher/releases/download/gorilla-tag-v1.0.0/mods-1.0.0.zip",
+          "size": 25041695,
+          "sha256": "69e51797dd1c78c38a3c68cd9550bd61693208358b2222f90dc02de836b76f8e",
+          "entry": "ii-menu-quest-tag-android/ii-menu-quest-tag-android/run.sh",
+          "notes": [],
+          "files": [
+            {
+              "name": "ii-menu-quest-tag-android/ii-menu-quest-tag-android/.gitignore",
+              "size": 26
+            },
+            {
+              "name": "ii-menu-quest-tag-android/ii-menu-quest-tag-android/android/agent.js",
+              "size": 280885
+            },
+            {
+              "name": "ii-menu-quest-tag-android/ii-menu-quest-tag-android/android/run-on-device.sh",
+              "size": 4854
+            },
+            {
+              "name": "ii-menu-quest-tag-android/ii-menu-quest-tag-android/android/vendor/FRIDA-COPYING.txt",
+              "size": 2416
+            },
+            {
+              "name": "ii-menu-quest-tag-android/ii-menu-quest-tag-android/android/vendor/frida-inject",
+              "size": 58604792
+            },
+            {
+              "name": "ii-menu-quest-tag-android/ii-menu-quest-tag-android/android/vendor/frida-inject.sha256",
+              "size": 94
+            },
+            {
+              "name": "ii-menu-quest-tag-android/ii-menu-quest-tag-android/frida-il2cpp-bridge.js",
+              "size": 162065
+            },
+            {
+              "name": "ii-menu-quest-tag-android/ii-menu-quest-tag-android/gtag.ts",
+              "size": 140234
+            },
+            {
+              "name": "ii-menu-quest-tag-android/ii-menu-quest-tag-android/package-lock.json",
+              "size": 14580
+            },
+            {
+              "name": "ii-menu-quest-tag-android/ii-menu-quest-tag-android/package.json",
+              "size": 360
+            },
+            {
+              "name": "ii-menu-quest-tag-android/ii-menu-quest-tag-android/README.md",
+              "size": 6227
+            },
+            {
+              "name": "ii-menu-quest-tag-android/ii-menu-quest-tag-android/run.bat",
+              "size": 59
+            },
+            {
+              "name": "ii-menu-quest-tag-android/ii-menu-quest-tag-android/run.sh",
+              "size": 144
+            },
+            {
+              "name": "ii-menu-quest-tag-android/ii-menu-quest-tag-android/scripts/build-agent.sh",
+              "size": 707
+            },
+            {
+              "name": "ii-menu-quest-tag-android/ii-menu-quest-tag-android/scripts/check.sh",
+              "size": 674
+            },
+            {
+              "name": "ii-menu-quest-tag-android/ii-menu-quest-tag-android/THIRD_PARTY_NOTICES.md",
+              "size": 934
+            },
+            {
+              "name": "ii-menu-quest-tag-android/ii-menu-quest-tag-android/tsconfig.json",
+              "size": 244
+            }
+          ]
+        }
+      ]
     }
   ],
   "app": {
