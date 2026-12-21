@@ -9,6 +9,107 @@
       "cover": "games/monkrot/cover.webp",
       "versions": [
         {
+          "version": "1.4.2",
+          "date": "2026-12-21",
+          "zip": "https://github.com/stripesvr/kernel-launcher/releases/download/monkrot-v1.4.2/mods-1.4.2.zip",
+          "size": 1299042,
+          "sha256": "f061ba01bef6f1f762363f9fbcd8baf3a7bdd41cb8d9f17a6eb8b499039c810d",
+          "entry": "MonkRotRootMenu/run.sh",
+          "notes": [
+            "fixed imgui"
+          ],
+          "files": [
+            {
+              "name": "MonkRotRootMenu/README.txt",
+              "size": 28746
+            },
+            {
+              "name": "MonkRotRootMenu/build.sh",
+              "size": 1508
+            },
+            {
+              "name": "MonkRotRootMenu/run.sh",
+              "size": 10752
+            },
+            {
+              "name": "MonkRotRootMenu/libs/libhzos.meta.so",
+              "size": 946504
+            },
+            {
+              "name": "MonkRotRootMenu/libs/monkroot_injector",
+              "size": 23096
+            },
+            {
+              "name": "MonkRotRootMenu/src/NOTICE-roboto.txt",
+              "size": 11783
+            },
+            {
+              "name": "MonkRotRootMenu/src/injector.c",
+              "size": 29921
+            },
+            {
+              "name": "MonkRotRootMenu/src/menu.cpp",
+              "size": 181767
+            },
+            {
+              "name": "MonkRotRootMenu/src/mr_ui.h",
+              "size": 68044
+            },
+            {
+              "name": "MonkRotRootMenu/src/swrender.cpp",
+              "size": 14665
+            },
+            {
+              "name": "MonkRotRootMenu/src/swrender.h",
+              "size": 719
+            },
+            {
+              "name": "MonkRotRootMenu/src/imgui/NOTICE-imgui.txt",
+              "size": 1307
+            },
+            {
+              "name": "MonkRotRootMenu/src/imgui/imconfig.h",
+              "size": 11412
+            },
+            {
+              "name": "MonkRotRootMenu/src/imgui/imgui.cpp",
+              "size": 879868
+            },
+            {
+              "name": "MonkRotRootMenu/src/imgui/imgui.h",
+              "size": 376674
+            },
+            {
+              "name": "MonkRotRootMenu/src/imgui/imgui_draw.cpp",
+              "size": 241405
+            },
+            {
+              "name": "MonkRotRootMenu/src/imgui/imgui_internal.h",
+              "size": 271906
+            },
+            {
+              "name": "MonkRotRootMenu/src/imgui/imgui_tables.cpp",
+              "size": 248963
+            },
+            {
+              "name": "MonkRotRootMenu/src/imgui/imgui_widgets.cpp",
+              "size": 519217
+            },
+            {
+              "name": "MonkRotRootMenu/src/imgui/imstb_rectpack.h",
+              "size": 20971
+            },
+            {
+              "name": "MonkRotRootMenu/src/imgui/imstb_textedit.h",
+              "size": 58597
+            },
+            {
+              "name": "MonkRotRootMenu/src/imgui/imstb_truetype.h",
+              "size": 204570
+            }
+          ]
+        },
+        {
           "version": "1.3.1",
           "date": "2026-12-21",
           "zip": "https://github.com/stripesvr/kernel-launcher/releases/download/monkrot-v1.3.1/mods-1.3.1.zip",
