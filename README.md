@@ -46,7 +46,12 @@ Then commit and push. Old versions stay listed, so the launcher and the website 
 
 GitHub Pages is a plain file host: it cannot check who is visiting, and anything in its pages is readable by everyone. So the upload page is a small Cloudflare Worker in `worker/`. It checks the visitor's address on the server. Everyone else gets a 404, and your address is stored as a Worker secret, never in a page or in this repository.
 
-The form takes the game name, the app package (`com.…`), a description, the icon and the mods `.zip`, plus a version number. The zip becomes a GitHub Release asset and `games.json` is updated for you. The website shows it about a minute later.
+The page has two tabs:
+
+- **Mod** — the game name, the app package (`com.…`), a description, the icon and the mods `.zip`, plus a version number. The zip becomes a GitHub Release asset and `games.json` is updated for you.
+- **App update** — a built `.apk` plus a version number and notes. The APK becomes a Release asset too, and its version is recorded in `games.json` under `app`. The website's "Download the app" button then points at it, with full version history, so you can ship a new launcher build without touching git.
+
+The website shows either one about a minute later. Versions are never overwritten.
 
 One-time setup (free Cloudflare account needed):
 
@@ -57,7 +62,11 @@ One-time setup (free Cloudflare account needed):
 5. On GitHub: Settings > Developer settings > Fine-grained tokens. Create one for this repository only with **Contents: Read and write**.
 6. `npx wrangler secret put GITHUB_TOKEN` and paste the token.
 
-Limits: zips up to 100 MB. If your internet provider changes your IP, repeat step 4. Anyone on your own network shares your IP and can open the page too.
+Limits: uploads up to 100 MB. If your internet provider changes your IP, repeat step 4. Anyone on your own network shares your IP and can open the page too.
+
+After changing the Worker (`worker/worker.js`), run `cd worker` then `npx wrangler deploy` again to publish it. Secrets you already set stay in place.
+
+Note on app updates: for one APK to install over another on the device, both must be signed with the same key. The CI build signs with the debug key, which can differ per runner, so a device may ask you to uninstall first. For seamless updates, build with a fixed signing key.
 
 ## Where it lives
 

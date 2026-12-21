@@ -123,6 +123,48 @@ async function publish(request, env){
   return json({ok: true, game: game.name, version});
 }
 
+// The app's own APK. Same idea as a mod version: stored as a release asset, its
+// version recorded in games.json under "app", never overwritten.
+async function uploadApk(request, env, url){
+  const version = url.searchParams.get("version") || "";
+  const length = +request.headers.get("content-length");
+  if (!VERSION.test(version)) throw fail("Bad version");
+  if (!length || !request.body) throw fail("No APK received");
+  if (length > MAX_ZIP) throw fail("APK is over 100 MB", 413);
+  const {data} = await readCatalog(env);
+  if (data.app && (data.app.versions || []).some(v => v.version === version)) throw fail("App v" + version + " is already published; versions are never overwritten", 409);
+  const tag = "app-v" + version, asset = "kernel-launcher-" + version + ".apk", repo = "/repos/" + env.REPO;
+  let r = await gh(env, repo + "/releases/tags/" + tag), rel;
+  if (r.status === 404){
+    r = await gh(env, repo + "/releases", {method: "POST", body: JSON.stringify({tag_name: tag, target_commitish: env.BRANCH, name: "Kernel Launcher v" + version})});
+    rel = await (await ok(r, "create the release")).json();
+  } else {
+    rel = await (await ok(r, "read the release")).json();
+    for (const a of rel.assets || []) if (a.name === asset) await ok(await gh(env, repo + "/releases/assets/" + a.id, {method: "DELETE"}), "replace the half-uploaded APK");
+  }
+  const body = typeof FixedLengthStream === "undefined" ? await request.arrayBuffer() : request.body.pipeThrough(new FixedLengthStream(length));
+  r = await gh(env, rel.upload_url.replace(/\{.*$/, "") + "?name=" + asset, {method: "POST", body,
+    headers: {"content-type": "application/vnd.android.package-archive", "content-length": String(length)}});
+  const done = await (await ok(r, "store the APK")).json();
+  return json({url: done.browser_download_url, size: done.size});
+}
+
+async function publishApp(request, env){
+  const b = await request.json();
+  const version = String(b.version || "");
+  if (!VERSION.test(version)) throw fail("Bad version");
+  if (!String(b.apk || "").startsWith("https://github.com/" + env.REPO + "/releases/download/")) throw fail("APK was not uploaded through this page");
+  const {data, sha} = await readCatalog(env);
+  if (!data.app || !Array.isArray(data.app.versions)) data.app = {versions: []};
+  if (data.app.versions.some(v => v.version === version)) throw fail("App v" + version + " is already published", 409);
+  data.app.versions.push({version, date: new Date().toISOString().slice(0, 10), apk: b.apk, size: +b.size || 0,
+    sha256: /^[0-9a-f]{64}$/.test(b.sha256 || "") ? b.sha256 : "",
+    notes: (b.notes || []).map(n => String(n).slice(0, 200)).filter(Boolean).slice(0, 20)});
+  data.app.versions.sort(byVersionDesc);
+  await putFile(env, "games.json", b64(JSON.stringify(data, null, 2) + "\n"), "App v" + version, sha);
+  return json({ok: true, version});
+}
+
 export default {
   async fetch(request, env){
     const url = new URL(request.url), ip = request.headers.get("cf-connecting-ip") || "";
@@ -145,6 +187,8 @@ export default {
       if (route === "GET /api/games") return json((await readCatalog(env)).data);
       if (route === "PUT /api/zip") return await uploadZip(request, env, url);
       if (route === "POST /api/publish") return await publish(request, env);
+      if (route === "PUT /api/apk") return await uploadApk(request, env, url);
+      if (route === "POST /api/publishApp") return await publishApp(request, env);
       return notFound();
     } catch(e){
       return json({error: e.message || "Something went wrong"}, e.status || 500);
@@ -165,7 +209,7 @@ body{margin:0;background:var(--bg);color:var(--text);font:500 15px/1.5 Inter,"Se
 header{display:flex;align-items:center;gap:12px;margin-bottom:26px}
 header img{width:44px;height:44px;border-radius:12px}
 h1{margin:0;color:var(--c);font-size:24px;font-weight:800}
-header a{margin-left:auto;color:var(--sec);text-decoration:none;font-weight:600}
+header a{margin-left:16px;color:var(--sec);text-decoration:none;font-weight:600}
 header a:hover{color:var(--c)}
 form{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
 .box{background:var(--raised);border-radius:18px;padding:20px;display:grid;gap:16px}
@@ -186,11 +230,17 @@ button:hover{filter:brightness(1.1)}
 button[disabled]{opacity:.5;pointer-events:none}
 .bar{height:8px;border-radius:9px;background:var(--btn);overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--brand);border-radius:9px;transition:width .2s}
-#msg{min-height:22px;font-weight:600}
-#msg.err{color:var(--red)}#msg.ok{color:var(--ok)}
+#msg,#amsg{min-height:22px;font-weight:600}
+.err{color:var(--red)}.ok{color:var(--ok)}
+.nav{display:flex;gap:4px;margin-left:auto}
+.tab{height:36px;font-size:14px;font-weight:700;padding:0 14px;border-radius:10px;background:var(--btn);color:var(--sec)}
+.tab.on{background:var(--hl);color:var(--brand)}
+.hidden{display:none}
+.single{grid-template-columns:minmax(0,560px);justify-content:center}
+.curr{font-size:13px;color:var(--sec);font-weight:600}
 @media (max-width:820px){form{grid-template-columns:1fr}}
 </style></head><body><div class="wrap">
-<header><img src="%SITE%app/icon.png" alt=""><h1>Push a mod</h1><a href="%SITE%">Open the website</a></header>
+<header><img src="%SITE%app/icon.png" alt=""><h1 id="title">Push a mod</h1><nav class="nav"><button type="button" class="tab on" data-t="mod">Mod</button><button type="button" class="tab" data-t="app">App update</button></nav><a href="%SITE%">Open the website</a></header>
 <form id="f">
   <div class="box">
     <label>Game<select id="game"><option value="">New game</option></select></label>
@@ -209,10 +259,23 @@ button[disabled]{opacity:.5;pointer-events:none}
     <div id="msg"></div>
     <button id="go">Publish</button>
   </div>
+</form>
+<form id="fa" class="hidden">
+  <div class="box single">
+    <div class="curr" id="acurr"></div>
+    <div class="two">
+      <label>What changed <small>optional, one per line</small><textarea id="anotes" placeholder="First release"></textarea></label>
+      <label>App version<input id="aver" required value="0.1.0" spellcheck="false"></label>
+    </div>
+    <label class="drop" id="dApk"><span class="pic">APK</span><span><b id="apkName">App .apk</b>a built APK, up to 100 MB</span><input type="file" id="apk" accept=".apk"></label>
+    <div class="bar"><i id="abar"></i></div>
+    <div id="amsg"></div>
+    <button id="ago">Publish app update</button>
+  </div>
 </form></div>
 <script>
 "use strict";
-var $ = function(i){ return document.getElementById(i); }, games = [];
+var $ = function(i){ return document.getElementById(i); }, games = [], app = {versions: []};
 function slug(s){ return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60); }
 function say(t, cls){ $("msg").textContent = t; $("msg").className = cls || ""; }
 function bar(p){ $("bar").style.width = p + "%"; }
@@ -221,8 +284,22 @@ function bump(v){ var p = v.split("."); p[p.length - 1] = +p[p.length - 1] + 1; 
 
 fetch("/api/games").then(function(r){ return r.json(); }).then(function(d){
   games = d.games || [];
+  app = (d.app && d.app.versions) ? d.app : {versions: []};
   games.forEach(function(g){ var o = document.createElement("option"); o.value = g.id; o.textContent = g.name + "  (v" + g.versions[0].version + ")"; $("game").append(o); });
+  if (app.versions.length){ $("aver").value = bump(app.versions[0].version); $("acurr").textContent = "Latest published app version: v" + app.versions[0].version; }
+  else $("acurr").textContent = "No app version published yet.";
 }).catch(function(){});
+
+Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){
+  t.onclick = function(){
+    var isApp = t.dataset.t === "app";
+    Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(x){ x.classList.toggle("on", x === t); });
+    $("f").classList.toggle("hidden", isApp);
+    $("fa").classList.toggle("hidden", !isApp);
+    $("title").textContent = isApp ? "Push an app update" : "Push a mod";
+  };
+});
+$("apk").onchange = function(){ var f = $("apk").files[0]; if (f) $("apkName").textContent = f.name + "  (" + (f.size / 1048576).toFixed(1) + " MB)"; };
 $("game").onchange = function(){
   var g = games.filter(function(x){ return x.id === $("game").value; })[0];
   $("name").value = g ? g.name : ""; $("pkg").value = g ? g.package : ""; $("desc").value = g ? g.description : "";
@@ -236,7 +313,7 @@ $("icon").onchange = function(){
   $("iconName").textContent = f.name; $("pic").innerHTML = "<img alt=''>"; $("pic").firstChild.src = URL.createObjectURL(f);
 };
 $("zip").onchange = function(){ var f = $("zip").files[0]; if (f) $("zipName").textContent = f.name + "  (" + (f.size / 1048576).toFixed(1) + " MB)"; };
-["dIcon", "dZip"].forEach(function(id){
+["dIcon", "dZip", "dApk"].forEach(function(id){
   var d = $(id);
   d.ondragover = function(){ d.classList.add("over"); }; d.ondragleave = d.ondrop = function(){ d.classList.remove("over"); };
 });
@@ -265,6 +342,29 @@ function send(method, url, body, type, progress){
   });
 }
 function dataOf(file){ return new Promise(function(res, rej){ var r = new FileReader(); r.onload = function(){ res(String(r.result).split(",")[1]); }; r.onerror = rej; r.readAsDataURL(file); }); }
+
+$("fa").onsubmit = async function(e){
+  e.preventDefault();
+  function sayA(t, cls){ $("amsg").textContent = t; $("amsg").className = cls || ""; }
+  var apk = $("apk").files[0], ver = $("aver").value.trim();
+  if (!/^\d+(\.\d+){0,3}$/.test(ver)) return sayA("Version must look like 0.1.0", "err");
+  if (!apk) return sayA("Pick the app .apk", "err");
+  if (!/\.apk$/i.test(apk.name)) return sayA("That is not an .apk file", "err");
+  if (apk.size > 100 * 1048576) return sayA("That APK is over 100 MB.", "err");
+  if (app.versions.some(function(v){ return v.version === ver; })) return sayA("App v" + ver + " is already published.", "err");
+  $("ago").disabled = true; $("abar").style.width = "3%";
+  try {
+    sayA("Reading the APK");
+    var buf = await apk.arrayBuffer(), sha = hex(await crypto.subtle.digest("SHA-256", buf));
+    sayA("Uploading the APK");
+    var up = await send("PUT", "/api/apk?version=" + encodeURIComponent(ver), apk, "application/vnd.android.package-archive", function(p){ $("abar").style.width = (5 + p * 85) + "%"; });
+    sayA("Publishing"); $("abar").style.width = "92%";
+    await send("POST", "/api/publishApp", JSON.stringify({version: ver, notes: $("anotes").value.split("\n").map(function(s){ return s.trim(); }).filter(Boolean), apk: up.url, size: up.size, sha256: sha}), "application/json");
+    $("abar").style.width = "100%"; sayA("App v" + ver + " is published. The website updates in about a minute.", "ok");
+    $("apk").value = ""; $("apkName").textContent = "App .apk";
+  } catch(err){ $("abar").style.width = "0"; sayA(err.message, "err"); }
+  $("ago").disabled = false;
+};
 
 $("f").onsubmit = async function(e){
   e.preventDefault();

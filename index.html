@@ -90,7 +90,7 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 2
 <div class="top"><div class="wrap"><nav>
   <a class="logo" href="#"><span id="mark"></span><span id="brand"></span></a>
   <div class="sp"></div>
-  <a class="l" href="#how">How it works</a><a class="l" href="#games">Games</a><span id="navlinks" style="display:flex;gap:10px"></span>
+  <a class="l" href="#how">How it works</a><a class="l" href="#app">App</a><a class="l" href="#games">Games</a><span id="navlinks" style="display:flex;gap:10px"></span>
 </nav></div></div>
 
 <div class="wrap">
@@ -111,6 +111,11 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 2
       <div class="stepc"><i>2</i><h3>Grant superuser</h3><p>Your root manager asks once. Root is used to install mod files.</p></div>
       <div class="stepc"><i>3</i><h3>Start</h3><p>Pick a game. Its mod pack is downloaded, checksum-verified and started as root.</p></div>
     </div>
+  </section>
+
+  <section id="app">
+    <div class="gtop"><h2>Get the app</h2><span class="n" id="appver"></span></div>
+    <div class="list" id="appbox"><div class="empty">Loading...</div></div>
   </section>
 
   <section id="games">
@@ -141,8 +146,10 @@ $("brand").textContent = CFG.name;
 $("kick").textContent = CFG.tagline + " for rooted Android  -  v" + CFG.version;
 $("lead").textContent = CFG.name + " installs game mods straight from this catalog. Every game and every mod version is tracked in one GitHub repository, so you can always update or roll back.";
 $("foot-left").textContent = CFG.name + " v" + CFG.version;
+let dlBtn = null;
 if (repo){
-  $("cta").prepend(link("b brand lg", "Download the APK", "https://github.com/" + repo + "/releases/latest"));
+  dlBtn = link("b brand lg", "Download the app", "https://github.com/" + repo + "/releases/latest");
+  $("cta").prepend(dlBtn);
   $("navlinks").append(link("b", "GitHub", "https://github.com/" + repo));
 }
 
@@ -175,6 +182,36 @@ function project(g){
   p.append(row, hist);
   return p;
 }
+function appCard(app){
+  const latest = app.versions[0], p = el("article", "proj"), row = el("div", "prow"), mid = el("div"), side = el("div", "side");
+  const box = el("div", "icon"), ph = el("div", "ph", "APK");
+  ph.style.background = "linear-gradient(135deg,var(--brand),#7a3d00)"; ph.style.color = "#1c0d00"; box.append(ph);
+  const h = el("h3", "", CFG.name); h.append(el("small", "", "v" + latest.version));
+  const chips = el("div", "chips");
+  chips.append(el("span", "g", "v" + latest.version), el("span", "", size(latest.size)), el("span", "", "Updated " + (latest.date || "")));
+  mid.append(h, el("p", "", (latest.notes || []).join("  /  ") || "Install this on the headset and sideload it."), chips);
+  side.append(link("b brand", "Download v" + latest.version, latest.apk, true));
+  row.append(box, mid, side);
+  const hist = el("details");
+  hist.append(el("summary", "", "Version history (" + app.versions.length + ")"));
+  app.versions.forEach((v, i) => {
+    const r = el("div", "vr" + (i ? " old" : "")), m = el("div", "vm");
+    m.append(el("b", "", "v" + v.version + (i === 0 ? "  -  latest" : "")), el("div", "", (v.notes || []).join("  /  ") || "No notes"));
+    if (v.sha256) m.append(el("div", "sha", "sha256 " + v.sha256));
+    r.append(el("div", "vb", i === 0 ? "R" : "O"), m, el("div", "d", [v.date, size(v.size)].filter(Boolean).join("  ")), link("b sm", "Download", v.apk, true));
+    hist.append(r);
+  });
+  p.append(row, hist);
+  return p;
+}
+function renderApp(app){
+  const box = $("appbox"); box.textContent = "";
+  if (!app.versions.length){ $("appver").textContent = ""; box.append(el("div", "empty", "No app version published yet.")); return; }
+  const latest = app.versions[0];
+  $("appver").textContent = "v" + latest.version;
+  if (dlBtn){ dlBtn.href = latest.apk; dlBtn.textContent = "Download the app  v" + latest.version; dlBtn.setAttribute("download", ""); }
+  box.append(appCard(app));
+}
 
 fetch("games.json", {cache:"no-store"}).then(r => { if (!r.ok) throw 0; return r.json(); }).then(m => {
   const games = (m.games || []).filter(g => g.versions && g.versions.length), list = $("list");
@@ -186,6 +223,7 @@ fetch("games.json", {cache:"no-store"}).then(r => { if (!r.ok) throw 0; return r
     vis.forEach(g => list.append(project(g)));
   };
   $("q").oninput = draw; draw();
+  renderApp((m.app && m.app.versions) ? m.app : {versions: []});
   const dates = games.flatMap(g => g.versions.map(v => v.date)).filter(Boolean).sort();
   if (dates.length) $("foot-right").textContent = "Catalog updated " + dates.pop();
 }).catch(() => { $("list").textContent = ""; $("list").append(el("div", "empty", "Could not load games.json.")); });
