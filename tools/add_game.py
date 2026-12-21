@@ -79,7 +79,10 @@ def main():
         digest = hashlib.sha256(f.read()).hexdigest()
     with zipfile.ZipFile(dest) as z:  # the launcher lists these on the game's Mods tab
         files = [{"name": i.filename, "size": i.file_size} for i in z.infolist() if not i.is_dir()]
-    game["versions"].append({"version": a.version, "date": a.date, "zip": rel,
+    runs = sorted((f["name"] for f in files if re.search(r"(^|/)run\.sh$", f["name"])), key=lambda n: n.count("/"))
+    if not runs:
+        print("warning: no run.sh in this zip, so the launcher cannot start it")
+    game["versions"].append({"version": a.version, "date": a.date, "zip": rel, "entry": runs[0] if runs else "",
                              "size": os.path.getsize(dest), "sha256": digest, "notes": a.note, "files": files})
     game["versions"].sort(key=lambda v: version_key(v["version"]), reverse=True)
 

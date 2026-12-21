@@ -109,7 +109,7 @@ footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 2
     <div class="steps">
       <div class="stepc"><i>1</i><h3>Boot Up</h3><p>Open the launcher and press one button. No cables, no PC.</p></div>
       <div class="stepc"><i>2</i><h3>Grant superuser</h3><p>Your root manager asks once. Root is used to install mod files.</p></div>
-      <div class="stepc"><i>3</i><h3>Start</h3><p>Pick a game. Its mod pack is downloaded, checksum-verified and launched.</p></div>
+      <div class="stepc"><i>3</i><h3>Start</h3><p>Pick a game. Its mod pack is downloaded, checksum-verified and started as root.</p></div>
     </div>
   </section>
 
@@ -132,7 +132,7 @@ const $ = id => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const link = (cls, text, href, dl) => { const a = el("a", cls, text); a.href = href; if (dl) a.setAttribute("download", ""); return a; };
 const size = n => n == null ? "" : n >= 1048576 ? (n/1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n/1024)) + " KB";
-const modCount = v => (v.files || []).filter(f => !/readme|license|\.txt$|\.md$/i.test(f.name)).length;
+const modCount = v => (v.files || []).filter(f => !/\.(c|cc|cpp|h|hpp|txt|md|mk|cmake|gradle)$|(^|\/)(build\.sh|license|notice[^\/]*)$/i.test(f.name)).length;
 
 document.title = CFG.name + " - mods catalog";
 $("mark").innerHTML = '<img src="app/icon.png" alt="">';
@@ -159,7 +159,7 @@ function project(g){
   const latest = g.versions[0], p = el("article", "proj"), row = el("div", "prow"), mid = el("div"), side = el("div", "side");
   const h = el("h3", "", g.name); h.append(el("small", "", g.package || ""));
   const chips = el("div", "chips");
-  chips.append(el("span", "g", "v" + latest.version), el("span", "", modCount(latest) + " mods"), el("span", "", size(latest.size)), el("span", "", "Updated " + (latest.date || "")));
+  chips.append(el("span", "g", "v" + latest.version), el("span", "", modCount(latest) + " files"), el("span", "", size(latest.size)), el("span", "", "Updated " + (latest.date || "")));
   mid.append(h, el("p", "", g.description || ""), chips);
   side.append(link("b brand", "Download mods", latest.zip, true));
   row.append(icon(g), mid, side);

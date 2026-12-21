@@ -29,6 +29,10 @@ In the preview the superuser prompt is a stand-in for your root manager's own di
 
 The catalog starts empty. Add games through the upload page, or with the tool below.
 
+## What a mod pack is
+
+A pack is a `.zip` that contains a `run.sh` (at the top, or inside one folder). To start a game the launcher downloads the zip, checks its sha256, extracts it and runs `su -c "sh <folder>/run.sh"`. The script does the rest: it stages its own files, starts the game and reports when it is loaded. The catalog records where `run.sh` is as `entry`.
+
 ## Add a game or a new version
 
 ```

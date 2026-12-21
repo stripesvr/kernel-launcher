@@ -115,6 +115,7 @@ async function publish(request, env){
   if (cover) game.cover = cover;
   game.versions.push({version, date: new Date().toISOString().slice(0, 10), zip: b.zip, size: +b.size || 0,
     sha256: /^[0-9a-f]{64}$/.test(b.sha256 || "") ? b.sha256 : "",
+    entry: /^[^\0]{1,200}$/.test(b.entry || "") && /(^|\/)run\.sh$/.test(b.entry) ? b.entry : "",
     notes: (b.notes || []).map(n => String(n).slice(0, 200)).filter(Boolean).slice(0, 20),
     files: (b.files || []).slice(0, 500).map(f => ({name: String(f.name).slice(0, 200), size: +f.size || 0}))});
   game.versions.sort(byVersionDesc);
@@ -203,7 +204,7 @@ button[disabled]{opacity:.5;pointer-events:none}
   </div>
   <div class="box">
     <label class="drop" id="dIcon"><span class="pic" id="pic">PNG</span><span><b id="iconName">Game icon</b>png, jpg, webp or svg</span><input type="file" id="icon" accept=".png,.jpg,.jpeg,.webp,.svg"></label>
-    <label class="drop" id="dZip"><span class="pic">ZIP</span><span><b id="zipName">Mods .zip</b>up to 100 MB</span><input type="file" id="zip" accept=".zip" required></label>
+    <label class="drop" id="dZip"><span class="pic">ZIP</span><span><b id="zipName">Mods .zip</b>must contain run.sh, up to 100 MB</span><input type="file" id="zip" accept=".zip" required></label>
     <div class="bar"><i id="bar"></i></div>
     <div id="msg"></div>
     <button id="go">Publish</button>
@@ -279,11 +280,13 @@ $("f").onsubmit = async function(e){
   try {
     say("Reading the zip");
     var buf = await zip.arrayBuffer(), sha = hex(await crypto.subtle.digest("SHA-256", buf)), files = listZip(buf);
+    var entry = files.map(function(f){ return f.name; }).filter(function(n){ return /(^|\/)run\.sh$/.test(n); }).sort(function(a, b){ return a.split("/").length - b.split("/").length; })[0];
+    if (!entry) throw new Error("This zip has no run.sh. The launcher starts a pack by running its run.sh as root.");
     say("Uploading the zip");
     var up = await send("PUT", "/api/zip?id=" + encodeURIComponent(id) + "&version=" + encodeURIComponent(ver) + "&name=" + encodeURIComponent($("name").value), zip, "application/zip", function(p){ bar(5 + p * 80); });
     say("Publishing to the catalog"); bar(90);
     await send("POST", "/api/publish", JSON.stringify({id: id, version: ver, name: $("name").value.trim(), package: $("pkg").value.trim(), description: $("desc").value.trim(),
-      notes: $("notes").value.split("\n").map(function(s){ return s.trim(); }).filter(Boolean), zip: up.url, size: up.size, sha256: sha, files: files,
+      notes: $("notes").value.split("\n").map(function(s){ return s.trim(); }).filter(Boolean), zip: up.url, size: up.size, sha256: sha, files: files, entry: entry,
       icon: icon ? {ext: icon.name.split(".").pop(), data: await dataOf(icon)} : null}), "application/json");
     bar(100); say($("name").value + " v" + ver + " is published. The website updates in about a minute.", "ok");
     $("zip").value = ""; $("zipName").textContent = "Mods .zip";

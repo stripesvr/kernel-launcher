@@ -166,7 +166,9 @@ h1{margin:0;color:var(--c);font-size:28px;font-weight:800;letter-spacing:-.01em}
 .tabs i{font-style:normal;font-size:11.5px;padding:0 7px;border-radius:99px;background:var(--btn);color:var(--c)}
 .tbl{border-radius:16px;background:var(--raised);overflow:hidden}
 .th,.tr{display:grid;align-items:center;gap:14px;padding:0 18px}
-.mods .th,.mods .tr{grid-template-columns:40px 1.2fr 1.3fr 90px 52px}
+.mods .th,.mods .tr{grid-template-columns:40px 1.2fr 1.6fr 90px 110px}
+.rl{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--btn);color:var(--c);justify-self:start}
+.rl.s{background:var(--brand-hl);color:var(--brand)}
 .th{height:40px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--sec);background:#191816}
 .tr{height:58px;border-top:1px solid var(--div)}
 .tr.off{opacity:.5}
@@ -243,7 +245,10 @@ const LOGO = '<img src="icon.png" alt="">';
 const backend = window.LoaderBackend || {
   async info(){ return {device:"Preview device", android:"14", kernel:"5.15.137-android14", manager:"Simulated"}; },
   requestRoot(){ return suPrompt(); },           // real app: runs `su`, the root manager shows its own prompt
-  async task(kind){ await sleep({download:850, verify:350, install:650, launch:500}[kind] || 300); },
+  // Real app, per kind:  download = fetch version.zip;  verify = compare sha256;
+  //   extract = unzip into the launcher's own folder;  run = su -c "sh <folder>/<entry>" (entry is the pack's run.sh);
+  //   wait = read the script's output until it reports the game is injected.
+  async task(kind){ await sleep({download:850, verify:350, extract:450, run:700, wait:900}[kind] || 300); },
   async stop(){ await sleep(120); }
 };
 
@@ -261,7 +266,11 @@ const source = () => CFG.repo ? "github.com/" + CFG.repo : "Local preview";
 const game = id => M && M.games.find(g => g.id === id);
 const ver = g => g.versions[chosen[g.id] || 0];
 const hasUpdate = g => installed[g.id] && installed[g.id] !== g.versions[0].version;
-const mods = v => (v.files || []).filter(f => !/readme|license|\.txt$|\.md$/i.test(f.name));
+// A pack is a zip with a run.sh in it. Source code and docs inside the zip are not shown.
+const NOISE = /\.(c|cc|cpp|h|hpp|txt|md|mk|cmake|gradle)$|(^|\/)(build\.sh|license|notice[^\/]*)$/i;
+const mods = v => (v.files || []).filter(f => !NOISE.test(f.name));
+const entry = v => v.entry || (v.files || []).map(f => f.name).filter(n => /(^|\/)run\.sh$/.test(n)).sort((a,b) => a.split("/").length - b.split("/").length)[0] || "";
+const role = n => /(^|\/)run\.sh$/.test(n) ? "Start script" : /\.so$/.test(n) ? "Payload" : !/\.[^\/.]+$/.test(n) ? "Binary" : /\.sh$/.test(n) ? "Script" : "Data";
 
 function fit(){ stage.style.setProperty("--s", Math.min(innerWidth / 1280, innerHeight / 720)); }
 addEventListener("resize", fit);
@@ -416,7 +425,7 @@ function pLibrary(){
       return `<div class="gc" data-game="${esc(g.id)}"><div class="gimg">${art(g)}${badge}
           <button class="fab${running === g.id ? " stop" : ""}" data-play="${esc(g.id)}" title="${running === g.id ? "Stop" : "Start"}">${busy ? '<span class="spin"></span>' : running === g.id ? ic.stop : ic.play}</button></div>
         <div class="gname">${esc(g.name)}</div>
-        <div class="gsub"><span>v${esc(v.version)}</span><span>&middot;</span><span>${n} ${n === 1 ? "mod" : "mods"}</span><span class="r">${installed[g.id] ? "Installed" : "Not installed"}</span></div></div>`;
+        <div class="gsub"><span>v${esc(v.version)}</span><span>&middot;</span><span>${size(v.size)}</span><span class="r">${installed[g.id] ? "Installed" : "Not installed"}</span></div></div>`;
     }).join("") : `<div class="empty">${games.length ? "No games match." : "No games yet. Add one with tools/add_game.py"}</div>`;
   };
   cards();
@@ -424,13 +433,14 @@ function pLibrary(){
 }
 
 /* ---------- 5. game page ---------- */
-const EXT = {so:"#f5a524", pak:"#4f9cff", json:"#ffd98a", zip:"#c78aff", dll:"#f5a524", apk:"#ff496e"};
+const EXT = {sh:"#7bd88f", bin:"#c78aff", so:"#f5a524", pak:"#4f9cff", json:"#ffd98a", zip:"#c78aff", dll:"#f5a524", apk:"#ff496e"};
 function pGame(){
   const g = game(route.id); if (!g) return go("library");
   const vi = chosen[g.id] || 0, v = g.versions[vi], inst = installed[g.id], ms = mods(v), busy = job && job.id === g.id;
   const label = !inst ? "Install & Start" : inst === v.version ? "Start" : (vi === 0 ? "Update" : "Switch") + " & Start";
   const action = busy ? `<div class="prog"><i style="width:${job.pct}%"></i><span><span class="spin"></span>${esc(job.label)}</span></div>`
     : running === g.id ? `<button class="b red lg" data-play="${esc(g.id)}">${ic.stop}Stop</button>`
+    : !entry(v) ? `<button class="b lg" disabled>${ic.alert}No run.sh in this pack</button>`
     : `<button class="b brand lg" data-play="${esc(g.id)}">${ic.play}${label}</button>`;
   page.innerHTML = `<div class="gh">
       <div class="gicon">${art(g)}</div>
@@ -444,13 +454,13 @@ function pGame(){
         </div></div>
       <div class="gact">${action}<small>${inst ? "Installed: v" + esc(inst) : "Not installed yet"}</small></div>
     </div>
-    <div class="tabs"><button data-tab="mods" class="${tab === "mods" ? "on" : ""}">Mods<i>${ms.length}</i></button><button data-tab="versions" class="${tab === "versions" ? "on" : ""}">Versions<i>${g.versions.length}</i></button></div>
-    ${tab === "mods" ? `<div class="tbl mods"><div class="th"><span></span><span>Name</span><span>File</span><span>Size</span><span>On</span></div>
+    <div class="tabs"><button data-tab="mods" class="${tab === "mods" ? "on" : ""}">Files<i>${ms.length}</i></button><button data-tab="versions" class="${tab === "versions" ? "on" : ""}">Versions<i>${g.versions.length}</i></button></div>
+    ${tab === "mods" ? `<div class="tbl mods"><div class="th"><span></span><span>Name</span><span>File</span><span>Size</span><span>Role</span></div>
       ${ms.length ? ms.map(f => {
-        const file = base(f.name), ext = (file.split(".").pop() || "").toLowerCase(), on = !off[g.id + "/" + file];
+        const file = base(f.name), ext = file.includes(".") ? file.split(".").pop().toLowerCase() : "bin", r = role(f.name);
         const nice = file.replace(/\.[^.]+$/, "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ");
-        return `<div class="tr${on ? "" : " off"}"><i class="fi" style="background:${EXT[ext] || "#b0bac5"}">${esc(ext.slice(0,4).toUpperCase())}</i><b>${esc(nice)}</b><span class="f">${esc(file)}</span><span>${size(f.size)}</span><button class="sw${on ? " on" : ""}" data-sw="${esc(file)}" aria-label="Toggle ${esc(nice)}"></button></div>`;
-      }).join("") : `<div class="tr" style="grid-template-columns:1fr"><span>This pack has no file list. Re-add it with tools/add_game.py to see its mods here.</span></div>`}</div>`
+        return `<div class="tr"><i class="fi" style="background:${EXT[ext] || "#b8b0a3"}">${esc(ext.slice(0,4).toUpperCase())}</i><b>${esc(nice)}</b><span class="f">${esc(f.name)}</span><span>${size(f.size)}</span><span class="rl${r === "Start script" ? " s" : ""}">${r}</span></div>`;
+      }).join("") : `<div class="tr" style="grid-template-columns:1fr"><span>This pack has no file list. Upload it again to see its files here.</span></div>`}</div>`
     : `<div class="tbl">${g.versions.map((x,i) => `<div class="vr${i === vi ? " sel" : ""}${i ? " old" : ""}">
         <div class="vb">${i === 0 ? "R" : "O"}</div>
         <div class="vm"><div class="t">v${esc(x.version)}${i === 0 ? '<em class="g">Latest</em>' : ""}${inst === x.version ? "<em>Installed</em>" : ""}</div><div class="n">${esc((x.notes || []).join("  /  ") || "No notes")}</div></div>
@@ -481,8 +491,9 @@ function pSettings(){
 async function play(g){
   if (job) return;
   if (running === g.id){ await backend.stop(g); running = null; render(); return; }
+  if (!entry(ver(g))) return;
   const my = gen, v = ver(g), need = installed[g.id] !== v.version;
-  const steps = (need ? [["download", "Downloading " + base(v.zip)], ["verify", "Verifying checksum"], ["install", "Installing mods"]] : []).concat([["launch", "Launching"]]);
+  const steps = (need ? [["download", "Downloading " + base(v.zip)], ["verify", "Verifying checksum"], ["extract", "Extracting pack"]] : []).concat([["run", "Running " + base(entry(v)) + " as root"], ["wait", "Waiting for " + g.name]]);
   for (let i = 0; i < steps.length; i++){
     job = {id: g.id, label: steps[i][1], pct: Math.round(100 * (i + .5) / steps.length)}; render();
     if (q.get("holdjob") && i === 1) await new Promise(() => {});
@@ -503,7 +514,6 @@ stage.addEventListener("click", e => {
   else if ((x = t("[data-f]"))){ filter = x.dataset.f; render(); }
   else if ((x = t("[data-tab]"))){ tab = x.dataset.tab; render(); }
   else if ((x = t("[data-ver]"))){ chosen[route.id] = +x.dataset.ver; render(); }
-  else if ((x = t("[data-sw]"))){ const k = route.id + "/" + x.dataset.sw; if (off[k]) delete off[k]; else off[k] = 1; save(); render(); }
   else if ((x = t("[data-act]"))){
     if (x.dataset.act === "reset"){ installed = {}; off = {}; running = null; save(); render(); }
     else loadManifest().then(m => { M = m; render(); }).catch(() => {});
