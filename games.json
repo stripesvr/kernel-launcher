@@ -1,4 +1,120 @@
 {
   "schema": 1,
-  "games": []
+  "games": [
+    {
+      "id": "monkrot",
+      "name": "Monkrot",
+      "package": "com.shiftworksvr.monkrot",
+      "description": "Mod Menu or MonkrotVR Using Stripes Root IMGUI",
+      "cover": "games/monkrot/cover.webp",
+      "versions": [
+        {
+          "version": "1.2.0",
+          "date": "2026-12-21",
+          "zip": "https://github.com/stripesvr/kernel-launcher/releases/download/monkrot-v1.2.0/mods-1.2.0.zip",
+          "size": 1345966,
+          "sha256": "94e42e612433f4a8afe45dcb669189ee21ac6d6805df499e28a4e087e963f6ed",
+          "notes": [],
+          "files": [
+            {
+              "name": "MonkRotRootMenu-main/README.md",
+              "size": 13361
+            },
+            {
+              "name": "MonkRotRootMenu-main/README.txt",
+              "size": 28235
+            },
+            {
+              "name": "MonkRotRootMenu-main/build.sh",
+              "size": 1476
+            },
+            {
+              "name": "MonkRotRootMenu-main/libs/libhzos.meta.so",
+              "size": 925224
+            },
+            {
+              "name": "MonkRotRootMenu-main/libs/monkroot_injector",
+              "size": 19992
+            },
+            {
+              "name": "MonkRotRootMenu-main/run.sh",
+              "size": 10460
+            },
+            {
+              "name": "MonkRotRootMenu-main/src/NOTICE-roboto.txt",
+              "size": 11577
+            },
+            {
+              "name": "MonkRotRootMenu-main/src/imgui/NOTICE-imgui.txt",
+              "size": 1282
+            },
+            {
+              "name": "MonkRotRootMenu-main/src/imgui/imconfig.h",
+              "size": 11274
+            },
+            {
+              "name": "MonkRotRootMenu-main/src/imgui/imgui.cpp",
+              "size": 863079
+            },
+            {
+              "name": "MonkRotRootMenu-main/src/imgui/imgui.h",
+              "size": 372960
+            },
+            {
+              "name": "MonkRotRootMenu-main/src/imgui/imgui_draw.cpp",
+              "size": 236731
+            },
+            {
+              "name": "MonkRotRootMenu-main/src/imgui/imgui_internal.h",
+              "size": 268328
+            },
+            {
+              "name": "MonkRotRootMenu-main/src/imgui/imgui_tables.cpp",
+              "size": 244496
+            },
+            {
+              "name": "MonkRotRootMenu-main/src/imgui/imgui_widgets.cpp",
+              "size": 508907
+            },
+            {
+              "name": "MonkRotRootMenu-main/src/imgui/imstb_rectpack.h",
+              "size": 20344
+            },
+            {
+              "name": "MonkRotRootMenu-main/src/imgui/imstb_textedit.h",
+              "size": 57128
+            },
+            {
+              "name": "MonkRotRootMenu-main/src/imgui/imstb_truetype.h",
+              "size": 199485
+            },
+            {
+              "name": "MonkRotRootMenu-main/src/injector.c",
+              "size": 29145
+            },
+            {
+              "name": "MonkRotRootMenu-main/src/menu.cpp",
+              "size": 162678
+            },
+            {
+              "name": "MonkRotRootMenu-main/src/mr_fonts.h",
+              "size": 462528
+            },
+            {
+              "name": "MonkRotRootMenu-main/src/mr_ui.h",
+              "size": 66667
+            },
+            {
+              "name": "MonkRotRootMenu-main/src/swrender.cpp",
+              "size": 14370
+            },
+            {
+              "name": "MonkRotRootMenu-main/src/swrender.h",
+              "size": 705
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }
