@@ -2,7 +2,7 @@
 window.CONFIG = {
   name: "Kernel Launcher",
   tagline: "Mod loader",
-  version: "0.1.2",          // loader version
+  version: "0.1.3",          // loader version
   repo: "stripesvr/kernel-launcher",
   branch: "main"
 };
