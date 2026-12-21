@@ -61,6 +61,8 @@ def main():
         data["games"].append(game)
     if any(v["version"] == a.version for v in game["versions"]):
         sys.exit("%s already has version %s; published versions are never overwritten" % (a.id, a.version))
+    if a.version in data.get("removed", {}).get(a.id, []):
+        sys.exit("%s v%s was published before and deleted. Use a new number, or headsets with the old one will not get this one" % (a.id, a.version))
 
     folder = os.path.join(ROOT, "games", a.id)
     os.makedirs(folder, exist_ok=True)

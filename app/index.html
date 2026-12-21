@@ -313,7 +313,7 @@ let route = {name:"welcome"}, filter = "all", query = "", tab = "mods";
 let running = null, job = null;                       // job = {id, label, pct}
 let installed = {}, off = {};
 try { installed = JSON.parse(localStorage.getItem("installed") || "{}"); off = JSON.parse(localStorage.getItem("modsOff") || "{}"); } catch(e){}
-const chosen = {};
+const chosen = {};   // picked version per game, as a position in its list: only good for the catalog it was picked from
 const save = () => { try { localStorage.setItem("installed", JSON.stringify(installed)); localStorage.setItem("modsOff", JSON.stringify(off)); } catch(e){} };
 const size = n => n == null ? "" : n >= 1048576 ? (n/1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n/1024)) + " KB";
 const base = p => String(p || "").split("/").pop();
@@ -354,6 +354,8 @@ async function loadManifest(){
   }
   throw new Error("Could not load games.json");
 }
+// Versions can be added or deleted between loads, so a picked position from the old list is dropped.
+function setCatalog(m){ M = m; for (const k in chosen) delete chosen[k]; }
 const coverUrl = g => g.cover ? new URL(g.cover, M.base).href : "";
 const preload = g => new Promise(res => { if (!g.cover) return res(); const i = new Image(); i.onload = i.onerror = res; i.src = coverUrl(g); setTimeout(res, 4000); });
 const hue = g => { let h = 0; for (const c of g.id) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
@@ -479,7 +481,7 @@ async function pBoot(){
   const steps = [
     ["Acquiring superuser", async () => { await sleep(350); return "uid=0"; }],
     ["Reading kernel", async () => { await sleep(280); return sys.kernel; }],
-    ["Fetching catalog", async () => { M = await loadManifest(); return source(); }],
+    ["Fetching catalog", async () => { setCatalog(await loadManifest()); return source(); }],
     ["Indexing games", async () => { await sleep(220); return M.games.length + " games, " + M.games.reduce((n,g) => n + g.versions.length, 0) + " packs"; }],
     ["Checking installed mods", async () => { await sleep(260); return M.games.filter(g => installed[g.id]).length + " installed"; }],
     ["Loading covers", async () => { await Promise.all(M.games.map(preload)); return "done"; }]
@@ -635,7 +637,7 @@ stage.addEventListener("click", e => {
   else if ((x = t("[data-ver]"))){ chosen[route.id] = +x.dataset.ver; render(); }
   else if ((x = t("[data-act]"))){
     if (x.dataset.act === "reset"){ installed = {}; off = {}; running = null; save(); render(); }
-    else loadManifest().then(m => { M = m; render(); }).catch(() => {});
+    else loadManifest().then(m => { setCatalog(m); render(); }).catch(() => {});
   }
 });
 
@@ -649,7 +651,7 @@ stage.addEventListener("click", e => {
   else if (s === "boot") pBoot();
   else if (s === "library" || s === "game"){
     try {
-      M = await loadManifest(); rooted = booted = true;
+      setCatalog(await loadManifest()); rooted = booted = true;
       if (q.get("demo")){ installed = {"orbit-runner":"1.1.0", "neon-kart":"2.0.1"}; running = "neon-kart"; }
       if (s === "game" && M.games.length){ const g = M.games[+q.get("sel") || 0]; route = {name:"game", id:g.id}; tab = q.get("tab") || "mods"; render(); if (q.get("start")) play(g); }
       else go("library");

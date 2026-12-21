@@ -40,18 +40,20 @@ python tools/add_game.py my-game --name "My Game" --version 1.0.0 --zip path/to/
 python tools/add_game.py my-game --version 1.1.0 --zip path/to/mods.zip --note "What changed"
 ```
 
-Then commit and push. Old versions stay listed, so the launcher and the website can roll back to them, and a published version is never overwritten.
+Then commit and push. Old versions stay listed, so the launcher and the website can roll back to them, and a published version is never overwritten. To remove one, use the upload page's **Delete mods** tab.
 
 ## Upload page (only your IP)
 
 GitHub Pages is a plain file host: it cannot check who is visiting, and anything in its pages is readable by everyone. So the upload page is a small Cloudflare Worker in `worker/`. It checks the visitor's address on the server. Everyone else gets a 404, and your address is stored as a Worker secret, never in a page or in this repository.
 
-The page has two tabs:
+The page has three tabs:
 
 - **Mod** — the game name, the app package (`com.…`), a description, the icon and the mods `.zip`, plus a version number. The zip becomes a GitHub Release asset and `games.json` is updated for you.
 - **App update** — a built `.apk` plus a version number and notes. The APK becomes a Release asset too, and its version is recorded in `games.json` under `app`. The website's "Download the app" button then points at it, with full version history, so you can ship a new launcher build without touching git.
 
-The website shows either one about a minute later. Versions are never overwritten.
+- **Delete mods** — every published mod with its versions. Delete one version, or a whole mod. It comes out of `games.json` first, then its release, zip and icon are deleted from GitHub. This cannot be undone from the page. Copies already installed on a headset are not touched, and app updates are not listed here.
+
+The website shows a change about a minute later, and the launcher within about five. Versions are never overwritten, and a deleted version number cannot be used again (`removed` in `games.json` keeps them): the launcher only compares numbers, so a headset with the old one would never fetch the new one.
 
 One-time setup (free Cloudflare account needed):
 

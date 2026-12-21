@@ -26,6 +26,11 @@ const unb64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g
 const versionKey = v => v.split(".").map(Number);
 const byVersionDesc = (a, b) => { const x = versionKey(a.version), y = versionKey(b.version); for (let i = 0; i < 4; i++){ const d = (y[i] || 0) - (x[i] || 0); if (d) return d; } return 0; };
 
+// Version numbers that were published and then deleted. A headset only compares numbers, so if one
+// came back with a different zip, everyone who had the old one would silently keep it.
+const retired = (data, id, version) => !!data.removed && Object.hasOwn(data.removed, id) && data.removed[id].includes(version);
+const RETIRED = v => "v" + v + " was published before and deleted. Use a new number, or headsets that still have the old one will not get this one";
+
 function gh(env, path, init = {}){
   return fetch(path.startsWith("http") ? path : API + path, {...init, headers: {
     authorization: "Bearer " + env.GITHUB_TOKEN, accept: "application/vnd.github+json",
@@ -68,6 +73,7 @@ async function uploadZip(request, env, url){
   const {data} = await readCatalog(env);
   const game = data.games.find(g => g.id === id);
   if (game && game.versions.some(v => v.version === version)) throw fail("v" + version + " is already published; versions are never overwritten", 409);
+  if (retired(data, id, version)) throw fail(RETIRED(version), 409);
 
   const tag = id + "-v" + version, asset = "mods-" + version + ".zip", repo = "/repos/" + env.REPO;
   let r = await gh(env, repo + "/releases/tags/" + tag), rel;
@@ -102,6 +108,7 @@ async function publish(request, env){
     await putFile(env, cover, b.icon.data, "Icon for " + (b.name || id), await fileSha(env, cover));
   }
   const {data, sha} = await readCatalog(env);
+  if (retired(data, id, version)) throw fail(RETIRED(version), 409);
   let game = data.games.find(g => g.id === id);
   if (!game){
     if (!b.name) throw fail("A new game needs a name");
@@ -165,6 +172,110 @@ async function publishApp(request, env){
   return json({ok: true, version});
 }
 
+// Deleting a mod. The catalog is rewritten first, because it is what the launcher and
+// the website read. Then the files behind it go: each version's release, and the game's
+// icon. Only things made for that exact game and version (by this page or by
+// tools/add_game.py) are ever touched, and never anything the catalog still points at.
+const COVER = /^cover\.(png|jpe?g|webp|svg)$/, NUMS = /^\d+(\.\d+){0,9}$/;
+const INLINE = 8;   // versions cleaned up per request, to stay inside the Worker's limit on GitHub calls
+const used = (data, s) => JSON.stringify(data).includes(s);
+function missing(r, also){   // GitHub says it is already gone
+  if (r.status !== 404 && r.status !== also) return false;
+  if (r.body) r.body.cancel().catch(() => {});   // the reply is not read, so free its connection
+  return true;
+}
+
+// One version's zip: the asset "mods-<version>.zip" on the release tagged "<id>-v<version>".
+async function dropRelease(env, id, version, data){
+  const repo = "/repos/" + env.REPO, tag = id + "-v" + version, asset = "mods-" + version + ".zip";
+  if (used(data, "/releases/download/" + tag + "/" + asset + '"')) return;
+  let r = await gh(env, repo + "/releases/tags/" + tag);
+  if (!missing(r)){
+    const rel = await (await ok(r, "read the release " + tag)).json(), all = rel.assets || [];
+    const mine = all.filter(a => a.name === asset);
+    if (mine.length < all.length){   // the release holds something else as well: take out only the zip
+      for (const a of mine){
+        r = await gh(env, repo + "/releases/assets/" + a.id, {method: "DELETE"});
+        if (!missing(r)) await ok(r, "delete " + asset);
+      }
+      return;
+    }
+    r = await gh(env, repo + "/releases/" + rel.id, {method: "DELETE"});
+    if (!missing(r)) await ok(r, "delete the release " + tag);
+  }
+  r = await gh(env, repo + "/git/refs/tags/" + tag, {method: "DELETE"});
+  if (!missing(r, 422)) await ok(r, "delete the tag " + tag);
+}
+
+// Files kept in the repository for a game: its icon, and zips put there by tools/add_game.py.
+async function dropFiles(env, id, data, versions, covers, why){
+  const dir = "/repos/" + env.REPO + "/contents/games/" + id, zips = versions.map(v => "mods-" + v + ".zip");
+  const r = await gh(env, dir + "?ref=" + env.BRANCH);
+  if (missing(r)) return;
+  const list = await (await ok(r, "list games/" + id)).json();
+  for (const f of Array.isArray(list) ? list : []){
+    if (f.type !== "file" || !(zips.includes(f.name) || (covers && COVER.test(f.name)))) continue;
+    if (used(data, '"games/' + id + "/" + f.name + '"')) continue;
+    const d = await gh(env, dir + "/" + f.name, {method: "DELETE", body: JSON.stringify({message: why, sha: f.sha, branch: env.BRANCH})});
+    if (!missing(d)) await ok(d, "delete games/" + id + "/" + f.name);
+  }
+}
+
+// {id, version} removes one version, {id, all: true} the whole game. A game left with no versions goes too.
+// The whole game has to be asked for by name, so a missing or broken version can never mean "everything".
+async function removeMod(request, env){
+  const b = await request.json();
+  const id = String(b.id || ""), all = b.all === true, version = !all && typeof b.version === "string" ? b.version : "";
+  if (!id || id.length > 100 || version.length > 100 || (!all && !version)) throw fail("Bad game id or version");
+  const {data, sha} = await readCatalog(env);
+  const at = data.games.findIndex(g => g.id === id), game = data.games[at];
+  if (!game) throw fail("That mod is not in the catalog any more", 404);
+  const name = String(game.name || id), list = game.versions = Array.isArray(game.versions) ? game.versions : [];
+  let gone;
+  if (!all){
+    const k = list.findIndex(v => v.version === version);
+    if (k < 0) throw fail(name + " v" + version + " is not in the catalog any more", 404);
+    gone = list.splice(k, 1);
+  } else gone = list.splice(0);
+  const whole = !list.length;
+  if (whole) data.games.splice(at, 1);
+  if (ID.test(id)){
+    const old = data.removed && Object.hasOwn(data.removed, id) ? data.removed[id] : [];
+    data.removed = {...data.removed, [id]: [...new Set([...old, ...gone.map(v => String(v.version))])]};
+  }
+  await putFile(env, "games.json", b64(JSON.stringify(data, null, 2) + "\n"), "Remove " + name + (whole ? "" : " v" + version), sha);
+
+  // From here on the mod is gone for everyone. What cannot be cleaned up is reported, and the page asks again.
+  const tidy = ID.test(id), mine = tidy ? gone.map(v => String(v.version)).filter(v => NUMS.test(v)) : [];
+  const now = mine.slice(0, INLINE), left = new Set(mine.slice(INLINE));
+  let cover = false, warning = "";
+  for (const v of now){
+    try { await dropRelease(env, id, v, data); } catch(e){ left.add(v); warning = e.message; }
+  }
+  if (tidy){
+    try { await dropFiles(env, id, data, now, whole, "Remove files for " + name); }
+    catch(e){ now.forEach(v => left.add(v)); cover = whole; warning = e.message; }
+  }
+  return json({ok: true, name, whole, removed: gone.map(v => String(v.version)), left: {versions: [...left], cover}, warning});
+}
+
+// Second pass, asked for by the page when the first could not finish (a GitHub hiccup, or
+// a game with many versions). Refuses anything the catalog still lists.
+async function cleanup(request, env){
+  const b = await request.json();
+  const id = String(b.id || ""), version = String(b.version || "");
+  if (!ID.test(id) || version.length > 60 || (version && !NUMS.test(version))) throw fail("Bad game id or version");
+  const {data} = await readCatalog(env);
+  const game = data.games.find(g => g.id === id);
+  if (!version && game) return json({ok: true});   // published again since: the icon belongs to it now
+  if (version && game && (game.versions || []).some(v => v.version === version)) throw fail("That is still published. Delete it from the list first.", 409);
+  if (version){
+    await dropRelease(env, id, version, data);
+    await dropFiles(env, id, data, [version], false, "Remove files for " + id + " v" + version);
+  } else await dropFiles(env, id, data, [], true, "Remove icon for " + id);
+  return json({ok: true});
+}
+
 export default {
   async fetch(request, env){
     const url = new URL(request.url), ip = request.headers.get("cf-connecting-ip") || "";
@@ -182,13 +293,16 @@ export default {
       const route = request.method + " " + url.pathname;
       if (route === "GET /"){
         const [owner, name] = env.REPO.split("/");
-        return new Response(ADMIN.replaceAll("%SITE%", "https://" + owner + ".github.io/" + name + "/"), {headers: {"content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex"}});
+        return new Response(ADMIN.replaceAll("%SITE%", "https://" + owner + ".github.io/" + name + "/"), {headers: {"content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex",
+          "x-frame-options": "DENY", "content-security-policy": "frame-ancestors 'none'"}});
       }
       if (route === "GET /api/games") return json((await readCatalog(env)).data);
       if (route === "PUT /api/zip") return await uploadZip(request, env, url);
       if (route === "POST /api/publish") return await publish(request, env);
       if (route === "PUT /api/apk") return await uploadApk(request, env, url);
       if (route === "POST /api/publishApp") return await publishApp(request, env);
+      if (route === "POST /api/delete") return await removeMod(request, env);
+      if (route === "POST /api/cleanup") return await cleanup(request, env);
       return notFound();
     } catch(e){
       return json({error: e.message || "Something went wrong"}, e.status || 500);
@@ -238,9 +352,33 @@ button[disabled]{opacity:.5;pointer-events:none}
 .hidden{display:none}
 .single{grid-template-columns:minmax(0,560px);justify-content:center}
 .curr{font-size:13px;color:var(--sec);font-weight:600}
-@media (max-width:820px){form{grid-template-columns:1fr}}
+#fd{display:grid;gap:14px;max-width:760px;margin:0 auto}
+#fd.hidden{display:none}
+#dmsg{min-height:22px;font-weight:600;overflow-wrap:anywhere}
+.mod{background:var(--raised);border-radius:18px;padding:18px 20px}
+.mhead{display:flex;align-items:center;gap:14px}
+.mhead .pic{width:56px;height:56px;border-radius:13px;background:var(--btn);flex:none;overflow:hidden}
+.mhead .pic img{width:100%;height:100%;object-fit:cover;display:block}
+.mhead .t{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px;color:var(--sec)}
+.mhead .t b{display:block;font-size:18px;font-weight:800;color:var(--c)}
+.vrow{display:flex;align-items:center;gap:12px;padding:10px 0 10px 70px;border-top:1px solid var(--div);font-size:14px}
+.mhead + .vrow{margin-top:16px}
+.vrow b{color:var(--c)}
+.vrow span{flex:1;min-width:0;color:var(--sec)}
+.del,.plain{height:36px;font-size:14px;font-weight:700;padding:0 14px;border-radius:10px;flex:none;background:var(--btn);color:var(--c)}
+.del{color:var(--red)}
+.del:hover{background:var(--red);color:#fff;filter:none}
+.del.sure{background:var(--red);color:#fff}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+dialog{border:1px solid var(--div);border-radius:20px;background:var(--raised);color:var(--text);padding:24px;width:min(440px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(0,0,0,.72)}
+dialog h2{margin:0 0 8px;color:var(--c);font-size:20px;overflow-wrap:anywhere}
+dialog p{margin:0 0 20px}
+dialog div{display:flex;justify-content:flex-end;gap:10px}
+dialog button{height:44px;padding:0 18px}
+@media (max-width:820px){form{grid-template-columns:1fr}header{flex-wrap:wrap}.vrow{padding-left:0}}
 </style></head><body><div class="wrap">
-<header><img src="%SITE%app/icon.png" alt=""><h1 id="title">Push a mod</h1><nav class="nav"><button type="button" class="tab on" data-t="mod">Mod</button><button type="button" class="tab" data-t="app">App update</button></nav><a href="%SITE%">Open the website</a></header>
+<header><img src="%SITE%app/icon.png" alt=""><h1 id="title">Push a mod</h1><nav class="nav"><button type="button" class="tab on" data-t="mod">Mod</button><button type="button" class="tab" data-t="app">App update</button><button type="button" class="tab" data-t="del">Delete mods</button></nav><a href="%SITE%">Open the website</a></header>
 <form id="f">
   <div class="box">
     <label>Game<select id="game"><option value="">New game</option></select></label>
@@ -272,31 +410,53 @@ button[disabled]{opacity:.5;pointer-events:none}
     <div id="amsg"></div>
     <button id="ago">Publish app update</button>
   </div>
-</form></div>
+</form>
+<section id="fd" class="hidden"><div id="dmsg" role="status"></div><div id="dlist" style="display:grid;gap:14px"></div></section>
+<dialog id="ask" aria-labelledby="askT"><h2 id="askT"></h2><p id="askP"></p><div><button type="button" class="plain" id="askNo" autofocus>Cancel</button><button type="button" class="del sure" id="askYes">Delete</button></div></dialog>
+</div>
 <script>
 "use strict";
-var $ = function(i){ return document.getElementById(i); }, games = [], app = {versions: []};
+var $ = function(i){ return document.getElementById(i); }, games = [], removed = {}, app = {versions: []};
+var deleting = false, publishing = false;   // one at a time: both rewrite the same catalog
 function slug(s){ return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60); }
 function say(t, cls){ $("msg").textContent = t; $("msg").className = cls || ""; }
 function bar(p){ $("bar").style.width = p + "%"; }
 function hex(buf){ return Array.prototype.map.call(new Uint8Array(buf), function(b){ return ("0" + b.toString(16)).slice(-2); }).join(""); }
 function bump(v){ var p = v.split("."); p[p.length - 1] = +p[p.length - 1] + 1; return p.join("."); }
 
-fetch("/api/games").then(function(r){ return r.json(); }).then(function(d){
-  games = d.games || [];
+function cmp(a, b){ a = a.split("."); b = b.split("."); for (var i = 0; i < 4; i++){ var d = (+b[i] || 0) - (+a[i] || 0); if (d) return d; } return 0; }
+function gone(id){ return Object.prototype.hasOwnProperty.call(removed, id) ? removed[id] : []; }
+function next(id){   // one above every number this game has ever used, deleted ones included
+  var g = games.filter(function(x){ return x.id === id; })[0], all = (g ? g.versions.map(function(v){ return v.version; }) : []).concat(gone(id)).sort(cmp);
+  return all.length ? bump(all[0]) : "1.0.0";
+}
+function newest(g){ return g.versions && g.versions[0] ? g.versions[0].version : ""; }
+function showGames(){
+  var sel = $("game"), was = sel.value;
+  sel.length = 1;
+  games.forEach(function(g){ var o = document.createElement("option"); o.value = g.id; o.textContent = g.name + (newest(g) ? "  (v" + newest(g) + ")" : ""); sel.append(o); });
+  sel.value = games.some(function(g){ return g.id === was; }) ? was : "";
+  if (sel.value !== was) sel.onchange();   // the picked game was deleted: empty the form
+  showDelete();
+}
+function loadGames(){
+  return fetch("/api/games").then(function(r){ return r.json().then(function(d){ if (!r.ok) throw new Error(d.error || "Failed (" + r.status + ")"); return d; }); })
+    .then(function(d){ games = d.games || []; removed = d.removed || {}; showGames(); return d; });
+}
+loadGames().then(function(d){
   app = (d.app && d.app.versions) ? d.app : {versions: []};
-  games.forEach(function(g){ var o = document.createElement("option"); o.value = g.id; o.textContent = g.name + "  (v" + g.versions[0].version + ")"; $("game").append(o); });
   if (app.versions.length){ $("aver").value = bump(app.versions[0].version); $("acurr").textContent = "Latest published app version: v" + app.versions[0].version; }
   else $("acurr").textContent = "No app version published yet.";
-}).catch(function(){});
+}).catch(function(e){ sayD("Could not load the mods: " + e.message, "err"); });
 
 Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){
   t.onclick = function(){
-    var isApp = t.dataset.t === "app";
+    var tab = t.dataset.t;
     Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(x){ x.classList.toggle("on", x === t); });
-    $("f").classList.toggle("hidden", isApp);
-    $("fa").classList.toggle("hidden", !isApp);
-    $("title").textContent = isApp ? "Push an app update" : "Push a mod";
+    $("f").classList.toggle("hidden", tab !== "mod");
+    $("fa").classList.toggle("hidden", tab !== "app");
+    $("fd").classList.toggle("hidden", tab !== "del");
+    $("title").textContent = {mod: "Push a mod", app: "Push an app update", del: "Delete mods"}[tab];
   };
 });
 $("apk").onchange = function(){ var f = $("apk").files[0]; if (f) $("apkName").textContent = f.name + "  (" + (f.size / 1048576).toFixed(1) + " MB)"; };
@@ -304,7 +464,7 @@ $("game").onchange = function(){
   $("icon").value = "";
   var g = games.filter(function(x){ return x.id === $("game").value; })[0];
   $("name").value = g ? g.name : ""; $("pkg").value = g ? g.package : ""; $("desc").value = g ? g.description : "";
-  $("ver").value = g ? bump(g.versions[0].version) : "1.0.0";
+  $("ver").value = g ? next(g.id) : "1.0.0";
   $("pic").innerHTML = g && g.cover ? "<img alt=''>" : "PNG";
   if (g && g.cover) $("pic").firstChild.src = "%SITE%" + g.cover;
   $("iconName").textContent = g ? "Game icon (keep current, or pick a new one)" : "Game icon";
@@ -344,6 +504,90 @@ function send(method, url, body, type, progress){
 }
 function dataOf(file){ return new Promise(function(res, rej){ var r = new FileReader(); r.onload = function(){ res(String(r.result).split(",")[1]); }; r.onerror = rej; r.readAsDataURL(file); }); }
 
+// ---- Delete mods ----
+var leftovers = [];   // deleted mods whose files GitHub would not remove yet
+function sayD(t, cls){ $("dmsg").textContent = t; $("dmsg").className = cls || ""; }
+function node(tag, cls, text){ var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+function mb(n){ return n ? (n / 1048576).toFixed(1) + " MB" : ""; }
+function delBtn(text, label, run){
+  var b = node("button", "del", text); b.type = "button"; b.disabled = deleting || publishing; b.setAttribute("aria-label", label); b.onclick = run; return b;
+}
+function showDelete(){
+  var box = $("dlist"); box.textContent = "";
+  leftovers.forEach(function(l){
+    var row = node("div", "mod mhead"), again = node("button", "plain", "Try again");
+    again.type = "button"; again.disabled = deleting || publishing; again.setAttribute("aria-label", "Try again to remove the files of " + l.what);
+    again.onclick = async function(){ deleting = true; showDelete(); sayD("Removing the files of " + l.what); await tidy(l); deleting = false; showDelete(); };
+    row.append(node("div", "t", l.what + " is off the launcher and the website, but some of its files are still on GitHub. " + l.why), again);
+    box.append(row);
+  });
+  if (!games.length) return box.append(node("div", "mod", "No mods published."));
+  games.forEach(function(g){
+    var card = node("div", "mod"), head = node("div", "mhead"), pic = node("span", "pic"), t = node("div", "t"), vs = g.versions || [];
+    if (g.cover){ var im = node("img"); im.alt = ""; im.onerror = function(){ im.remove(); }; im.src = "%SITE%" + g.cover; pic.append(im); }
+    t.append(node("b", "", g.name), document.createTextNode(vs.length + (vs.length === 1 ? " version" : " versions")));
+    head.append(pic, t, delBtn("Delete mod", "Delete " + g.name, function(){ askDelete(g, ""); }));
+    card.append(head);
+    vs.forEach(function(v){
+      var row = node("div", "vrow");
+      row.append(node("b", "", "v" + v.version), node("span", "", [v.date, mb(v.size)].filter(Boolean).join(" \u00b7 ")),
+        delBtn("Delete", "Delete " + g.name + " v" + v.version, function(){ askDelete(g, v.version); }));
+      card.append(row);
+    });
+    box.append(card);
+  });
+}
+function askDelete(g, version){
+  var n = (g.versions || []).length, whole = !version || n < 2;
+  $("askT").textContent = "Delete " + g.name + (version ? " v" + version : "") + "?";
+  $("askP").textContent = (!whole ? "This version is removed from the launcher and the website, and its zip is deleted from GitHub."
+    : version ? "This is its only version, so the whole mod is removed from the launcher and the website, and its zip and icon are deleted from GitHub."
+    : "The mod" + (n > 1 ? " and all " + n + " versions are" : " is") + " removed from the launcher and the website, and the " + (n > 1 ? "zips" : "zip") + " and icon are deleted from GitHub.") + " This cannot be undone.";
+  $("askYes").onclick = function(){ $("ask").close(); doDelete(g, version); };
+  $("ask").showModal();
+}
+$("askNo").onclick = function(){ $("ask").close(); };
+function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+function post(url, o){ return send("POST", url, JSON.stringify(o), "application/json"); }
+// Asks for whatever the first request could not clean up. A few tries each: GitHub can be briefly behind.
+async function finish(id, left){
+  var jobs = left.versions.map(function(v){ return {id: id, version: v}; }), stuck = {versions: [], cover: false}, why = "";
+  if (left.cover) jobs.push({id: id});
+  for (var i = 0; i < jobs.length; i++){
+    for (var n = 1; ; n++){
+      try { await post("/api/cleanup", jobs[i]); break; }
+      catch(e){
+        if (n < 3){ await wait(1500 * n); continue; }
+        why = e.message; if (jobs[i].version) stuck.versions.push(jobs[i].version); else stuck.cover = true;
+        break;
+      }
+    }
+  }
+  return {left: stuck, why: why};
+}
+async function tidy(l){
+  var r = await finish(l.id, l.left);
+  leftovers = leftovers.filter(function(x){ return x !== l; });
+  if (!r.left.versions.length && !r.left.cover) return sayD(l.what + " is deleted. The launcher and website catch up within a few minutes.", "ok");
+  leftovers.push({id: l.id, what: l.what, left: r.left, why: r.why}); sayD("");
+}
+async function doDelete(g, version){
+  if (deleting || publishing) return;
+  var what = g.name + (version ? " v" + version : "");
+  deleting = true; showDelete(); sayD("Deleting " + what);
+  try {
+    var d = await post("/api/delete", version ? {id: g.id, version: version} : {id: g.id, all: true});
+    if (d.whole) what = g.name;
+    // Use the answer, not a fresh read: GitHub can serve the old list for a moment.
+    if (d.whole) games = games.filter(function(x){ return x.id !== g.id; });
+    else games.forEach(function(x){ if (x.id === g.id) x.versions = x.versions.filter(function(v){ return d.removed.indexOf(v.version) < 0; }); });
+    removed[g.id] = gone(g.id).concat(d.removed);
+    showGames();
+    await tidy({id: g.id, what: what, left: d.left, why: ""});
+  } catch(err){ sayD(err.message, "err"); await loadGames().catch(function(){}); }
+  deleting = false; showDelete();
+}
+
 $("fa").onsubmit = async function(e){
   e.preventDefault();
   function sayA(t, cls){ $("amsg").textContent = t; $("amsg").className = cls || ""; }
@@ -353,6 +597,8 @@ $("fa").onsubmit = async function(e){
   if (!/\.apk$/i.test(apk.name)) return sayA("That is not an .apk file", "err");
   if (apk.size > 100 * 1048576) return sayA("That APK is over 100 MB.", "err");
   if (app.versions.some(function(v){ return v.version === ver; })) return sayA("App v" + ver + " is already published.", "err");
+  if (deleting || publishing) return sayA("Wait for the other upload or delete to finish.", "err");
+  publishing = true; showDelete();
   $("ago").disabled = true; $("abar").style.width = "3%";
   try {
     sayA("Reading the APK");
@@ -364,7 +610,7 @@ $("fa").onsubmit = async function(e){
     $("abar").style.width = "100%"; sayA("App v" + ver + " is published. The website updates in about a minute.", "ok");
     $("apk").value = ""; $("apkName").textContent = "App .apk";
   } catch(err){ $("abar").style.width = "0"; sayA(err.message, "err"); }
-  $("ago").disabled = false;
+  $("ago").disabled = false; publishing = false; showDelete();
 };
 
 $("f").onsubmit = async function(e){
@@ -377,6 +623,9 @@ $("f").onsubmit = async function(e){
   if (!/^\d+(\.\d+){0,3}$/.test(ver)) return say("Version must look like 1.2.0", "err");
   if (!zip) return say("Pick the mods .zip", "err");
   if (zip.size > 100 * 1048576) return say("That zip is over 100 MB.", "err");
+  if (gone(id).indexOf(ver) >= 0) return say("v" + ver + " was used before and deleted. Headsets that still have it would not get this one, so use v" + next(id) + " or higher.", "err");
+  if (deleting || publishing) return say("Wait for the other upload or delete to finish.", "err");
+  publishing = true; showDelete();
   $("go").disabled = true; bar(2);
   try {
     say("Reading the zip");
@@ -394,12 +643,8 @@ $("f").onsubmit = async function(e){
     // The icon must not carry over: the next upload would re-send it and overwrite another game's cover.
     $("icon").value = ""; $("iconName").textContent = "Game icon"; $("pic").textContent = "PNG";
     $("game").value = ""; $("name").value = ""; $("pkg").value = ""; $("desc").value = ""; $("notes").value = ""; $("ver").value = "1.0.0";
-    fetch("/api/games").then(function(r){ return r.json(); }).then(function(d){
-      games = d.games || [];
-      $("game").length = 1;
-      games.forEach(function(g){ var o = document.createElement("option"); o.value = g.id; o.textContent = g.name + "  (v" + g.versions[0].version + ")"; $("game").append(o); });
-    }).catch(function(){});
+    loadGames().catch(function(){});
   } catch(err){ bar(0); say(err.message, "err"); }
-  $("go").disabled = false;
+  $("go").disabled = false; publishing = false; showDelete();
 };
 </script></body></html>`;
