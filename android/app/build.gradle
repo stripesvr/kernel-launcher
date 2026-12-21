@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.kernel.launcher'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.kernel.launcher'
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName '0.1.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Signed with the debug key so the release APK installs without a keystore.
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+}
+
+// Copy the shared web UI (repo /app) into the APK's assets at build time, so the
+// app and the website always show the same screens.
+tasks.register('copyWeb', Copy) {
+    from("$rootDir/../app")
+    into(layout.buildDirectory.dir("webAssets/app"))
+}
+android.sourceSets.main.assets.srcDirs += layout.buildDirectory.dir("webAssets").get().asFile
+tasks.named('preBuild') { dependsOn 'copyWeb' }

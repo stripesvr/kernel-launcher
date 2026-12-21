@@ -64,6 +64,22 @@ Limits: zips up to 100 MB. If your internet provider changes your IP, repeat ste
 - Repository: https://github.com/stripesvr/kernel-launcher
 - Website: https://stripesvr.github.io/kernel-launcher/
 
-## Hooking up the real APK later
+## The Android app
 
-All device work goes through one object in `app/index.html` called `backend` (`info`, `requestRoot`, `task`, `stop`). The APK supplies `window.LoaderBackend` with the same methods and the UI stays unchanged.
+`android/` is the app: a fullscreen landscape WebView that shows the same UI as the website, plus a backend (`android/app/src/main/java/com/kernel/launcher/Backend.java`) that does the real device steps. Starting a game: download the version's zip, check its sha256, unzip it, and run the pack's `run.sh` through `su`. The pack's own script does the rest and launches the game. Needs a rooted device with a root manager (Magisk / KernelSU).
+
+Build it two ways:
+
+- **On GitHub (no tools needed):** the workflow in `.github/workflows/android.yml` builds `kernel-launcher.apk` on every push (Actions tab > latest run > Artifacts). Push a tag like `v0.1.0` and it also attaches the APK to a Release.
+- **Locally:** needs the Android SDK and a Java 17 runtime.
+  ```
+  cd android
+  ./gradlew :app:assembleDebug
+  ```
+  The APK lands at `android/app/build/outputs/apk/debug/app-debug.apk`. Copy it to the headset and install it (allow installing from unknown sources).
+
+The app reads the catalog from the GitHub repository in `app/config.js`, the same as the website, so a mod pushed through the upload page shows up in the app with no rebuild.
+
+## Changing device behaviour
+
+All device work goes through the `backend` object in `app/index.html` (the simulation used by the website and preview) and `Backend.java` in the app (the real one). They share the same method names: `info`, `requestRoot`, `task`, `stop`.
