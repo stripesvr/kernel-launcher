@@ -1,0 +1,12 @@
+name = "kernel-launcher-upload"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+REPO = "stripesvr/kernel-launcher"   # owner/name of the GitHub repository
+BRANCH = "main"
+
+# Secrets are NOT written here. Set them once with:
+#   npx wrangler secret put ALLOWED_IPS     (your address; several separated by commas; end one with * to match a prefix)
+#   npx wrangler secret put GITHUB_TOKEN    (fine-grained token: this repository only, Contents = Read and write)

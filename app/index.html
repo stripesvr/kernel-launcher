@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Kernel Launcher</title>
+<link rel="icon" href="icon.png">
+<style>
+:root{--bg:#000000;--raised:#111110;--btn:#1f1e1c;--btn-h:#2c2a27;--div:#262421;--text:#b8b0a3;--c:#fff6e8;--sec:#8a8377;
+  --brand:#f5a524;--brand-hl:rgba(245,165,36,.16);--red:#ff496e;--orange:#5cc8ff;--blue:#4f9cff;--purple:#c78aff;
+  --ui:Inter,"Segoe UI Variable Text","Segoe UI",Roboto,"Helvetica Neue",system-ui,sans-serif;
+  --mono:"Cascadia Mono",Consolas,"Roboto Mono","DejaVu Sans Mono",Menlo,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;user-select:none;-webkit-user-select:none}
+button,input{font:inherit;color:inherit;border:0;background:none;padding:0;outline:0}
+button{cursor:pointer}
+svg.i{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mono{font-family:var(--mono)}
+/* Fixed 1280x720 landscape stage, scaled to fit the window or screen. */
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform:translate(-50%,-50%) scale(var(--s,1));
+  font:500 14px/1.45 var(--ui);color:var(--text);background:#0a0a09;overflow:hidden}
+/* rail */
+.rail{position:absolute;inset:0 auto 0 0;width:64px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0 12px}
+.rlogo{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--brand);margin-bottom:6px}
+.rlogo{overflow:hidden}
+.rlogo img,.biglogo img,.dlg .app i img{width:100%;height:100%;object-fit:cover;display:block}
+.rb{position:relative;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--text);font-size:18px;transition:background .12s,color .12s,transform .1s}
+.rb:hover{background:var(--btn);color:var(--c)}
+.rb:active{transform:scale(.94)}
+.rb.on{background:var(--brand-hl);color:var(--brand)}
+.rb[disabled]{opacity:.3;pointer-events:none}
+.rb.game{overflow:hidden;background:var(--bg)}
+.rb.game .art{position:absolute;inset:0}
+.rb.game.on{box-shadow:0 0 0 2px #0a0a09,0 0 0 4px var(--brand)}
+.rb .live{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;border-radius:50%;background:var(--brand);border:3px solid #0a0a09}
+.rdiv{width:28px;height:1px;background:var(--div);margin:2px 0}
+.rsp{flex:1}
+/* top bar */
+.bar{position:absolute;inset:0 0 auto 64px;height:48px;display:flex;align-items:center;gap:10px;padding:0 16px 0 8px}
+.crumbs{display:flex;align-items:center;gap:6px;font-weight:600;color:var(--sec)}
+.crumbs button{padding:4px 8px;border-radius:8px;font-weight:600}
+.crumbs button:hover{background:var(--btn);color:var(--c)}
+.crumbs .cur{color:var(--c);padding:4px 8px}
+.crumbs svg{font-size:13px;opacity:.6}
+.bsp{flex:1}
+.pill{display:flex;align-items:center;gap:8px;height:32px;padding:0 12px;border-radius:99px;background:var(--bg);font-size:13px;font-weight:600;color:var(--sec)}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--sec)}
+.pill.on{color:var(--c)}.pill.on .dot{background:var(--brand);box-shadow:0 0 0 3px var(--brand-hl)}
+.pill.job{color:var(--c);padding-right:6px}
+.pill .mini{width:90px;height:6px;border-radius:9px;background:var(--btn);overflow:hidden}
+.pill .mini i{display:block;height:100%;background:var(--brand);border-radius:9px;transition:width .3s}
+.pill button{height:22px;padding:0 9px;border-radius:99px;background:var(--btn);font-size:12px;font-weight:700;color:var(--c)}
+.pill button:hover{background:var(--red);color:#fff}
+/* page */
+#page{position:absolute;inset:48px 0 0 64px;background:var(--bg);border-top-left-radius:20px;border:1px solid var(--div);border-width:1px 0 0 1px;overflow-y:auto;padding:24px 28px 28px;scrollbar-width:thin;scrollbar-color:var(--btn) transparent}
+h1{margin:0;color:var(--c);font-size:28px;font-weight:800;letter-spacing:-.01em}
+/* buttons */
+.b{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:12px;background:var(--btn);color:var(--c);font-weight:700;white-space:nowrap;transition:background .12s,filter .12s,transform .1s}
+.b:hover{background:var(--btn-h)}
+.b:active{transform:scale(.97)}
+.b.brand{background:var(--brand);color:#1c0d00}
+.b.brand:hover{background:var(--brand);filter:brightness(1.12)}
+.b.red{background:rgba(255,73,110,.16);color:var(--red)}
+.b.red:hover{background:rgba(255,73,110,.26)}
+.b.lg{height:52px;padding:0 26px;border-radius:14px;font-size:17px}
+.b.sm{height:32px;padding:0 12px;border-radius:10px;font-size:13px}
+.b[disabled]{opacity:.55;pointer-events:none}
+.spin{width:16px;height:16px;border-radius:50%;border:2.5px solid currentColor;border-top-color:transparent;animation:spin .7s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* welcome + boot */
+.mid{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.biglogo{width:88px;height:88px;border-radius:26px;background:var(--raised);display:grid;place-items:center;overflow:hidden;border:1px solid var(--div);box-shadow:0 0 60px rgba(245,165,36,.22)}
+.mid h1{margin-top:22px;font-size:38px}
+.mid p{margin:8px 0 0;max-width:460px;font-size:16px}
+.mid .b.lg{margin-top:26px;min-width:200px}
+.hint{margin-top:14px;display:flex;align-items:center;gap:8px;color:var(--sec);font-size:13px}
+.hint.bad{color:var(--red)}
+.tiles{margin-top:38px;display:grid;grid-template-columns:repeat(4,200px);gap:12px}
+.tile{padding:14px 16px;border-radius:16px;background:var(--raised);text-align:left}
+.tile span{display:flex;align-items:center;gap:7px;color:var(--sec);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.tile b{display:block;margin-top:6px;color:var(--c);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile b.no{color:var(--orange)}
+.pbar{margin-top:28px;width:460px;height:10px;border-radius:9px;background:var(--raised);overflow:hidden}
+.pbar i{display:block;height:100%;width:0;border-radius:9px;background:var(--brand)}
+.pmeta{width:460px;margin-top:10px;display:flex;justify-content:space-between;font-weight:600;font-size:13px}
+.pmeta b{color:var(--c)}
+.steps{margin-top:26px;width:460px;border-radius:16px;background:var(--raised);padding:6px 16px;text-align:left}
+.step{display:flex;align-items:center;gap:12px;height:38px;color:var(--sec);font-weight:600}
+.step+.step{border-top:1px solid var(--div)}
+.step .st{width:18px;height:18px;border-radius:50%;border:2px solid var(--btn-h);display:grid;place-items:center;font-size:11px;flex:none}
+.step .st svg{opacity:0;stroke-width:3.5}
+.step span{margin-left:auto;font:12px var(--mono);color:var(--sec)}
+.step.run{color:var(--c)}
+.step.run .st{border-color:var(--brand);border-top-color:transparent;animation:spin .7s linear infinite}
+.step.ok{color:var(--c)}
+.step.ok .st{background:var(--brand);border-color:var(--brand);color:#1c0d00}
+.step.ok .st svg{opacity:1}
+.step.fail,.step.fail span{color:var(--red)}
+/* modal */
+#modal{position:absolute;inset:0;display:none;place-items:center;background:rgba(0,0,0,.6)}
+#modal.show{display:grid;animation:fade .15s}
+@keyframes fade{from{opacity:0}}
+.dlg{width:460px;border-radius:20px;background:var(--raised);border:1px solid var(--div);box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:hidden;animation:pop .2s cubic-bezier(.2,.9,.3,1.15)}
+@keyframes pop{from{transform:scale(.95);opacity:0}}
+.dlg .hd{display:flex;align-items:center;gap:10px;height:56px;padding:0 20px;background:var(--bg);color:var(--c);font-size:17px;font-weight:800}
+.dlg .hd svg{color:var(--orange)}
+.dlg .bd{padding:20px}
+.dlg .app{display:flex;align-items:center;gap:14px}
+.dlg .app i{width:52px;height:52px;border-radius:14px;background:var(--bg);display:grid;place-items:center;overflow:hidden;flex:none}
+.dlg .app b{display:block;color:var(--c);font-size:17px;font-weight:800}
+.dlg .app span{font:12px var(--mono);color:var(--sec)}
+.dlg p{margin:16px 0 0}
+.dlg .kv{margin-top:16px;border-radius:12px;background:var(--bg);padding:2px 14px;font:12px var(--mono)}
+.dlg .kv div{display:flex;justify-content:space-between;align-items:center;height:32px}
+.dlg .kv div+div{border-top:1px solid var(--div)}
+.dlg .kv span:last-child{color:var(--c)}
+.dlg .ft{display:flex;align-items:center;gap:10px;margin-top:20px}
+.dlg .ft small{flex:1;color:var(--sec);font-size:12px}
+/* library */
+.lhead{display:flex;align-items:center;gap:12px}
+.lhead .n{padding:3px 10px;border-radius:99px;background:var(--raised);font-size:12.5px;font-weight:700}
+.tools{display:flex;align-items:center;gap:12px;margin:18px 0}
+.search{flex:1;max-width:420px;height:40px;display:flex;align-items:center;gap:10px;padding:0 14px;border-radius:12px;background:var(--raised);color:var(--sec)}
+.search:focus-within{box-shadow:0 0 0 3px var(--brand-hl);color:var(--c)}
+.search input{flex:1;color:var(--c);font-weight:500;user-select:text}
+.search input::placeholder{color:var(--sec)}
+.seg{margin-left:auto;display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--raised)}
+.seg button{height:32px;padding:0 14px;border-radius:9px;font-weight:700;font-size:13px;display:flex;align-items:center;gap:7px}
+.seg button:hover{color:var(--c)}
+.seg button.on{background:var(--brand-hl);color:var(--brand)}
+.seg i{font-style:normal;font-size:11px;padding:0 6px;border-radius:99px;background:var(--btn);color:var(--c)}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.gc{position:relative;padding:12px;border-radius:16px;background:var(--raised);cursor:pointer;transition:transform .14s,box-shadow .14s,background .14s}
+.gc:hover{transform:translateY(-3px);background:#191816;box-shadow:0 12px 28px rgba(0,0,0,.35)}
+.gimg{position:relative;aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:var(--bg)}
+.art{position:relative;width:100%;height:100%}
+.art img,.art .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ph{display:grid;place-items:center;font-weight:800;font-size:2.4em;color:rgba(255,255,255,.92)}
+.badge{position:absolute;top:8px;left:8px;height:24px;padding:0 9px;border-radius:99px;display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;background:rgba(22,24,28,.86);color:var(--c)}
+.badge.upd{color:var(--orange)}.badge.run{color:var(--brand)}
+.badge i{width:6px;height:6px;border-radius:50%;background:currentColor}
+.fab{position:absolute;right:10px;bottom:10px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--brand);color:#1c0d00;font-size:19px;box-shadow:0 6px 16px rgba(0,0,0,.45);transition:transform .12s,filter .12s}
+.fab:hover{transform:scale(1.1);filter:brightness(1.1)}
+.fab.stop{background:var(--red);color:#fff}
+.gname{margin-top:12px;color:var(--c);font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gsub{margin-top:2px;display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--sec);font-weight:600}
+.gsub .r{margin-left:auto}
+.empty{grid-column:1/-1;padding:70px 0;text-align:center;color:var(--sec);font-weight:600}
+/* game page */
+.gh{display:flex;align-items:center;gap:20px;padding:20px;border-radius:20px;background:var(--raised)}
+.gicon{width:104px;height:104px;border-radius:18px;overflow:hidden;flex:none;background:var(--bg)}
+.ginfo{flex:1;min-width:0}
+.ginfo p{margin:4px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.metas{margin-top:12px;display:flex;flex-wrap:wrap;gap:6px 8px}
+.metas span{display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:99px;background:var(--bg);font-size:12.5px;font-weight:600}
+.metas span.g{color:var(--brand)}.metas span.o{color:var(--orange)}
+.gact{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:230px;flex:none}
+.gact small{text-align:center;color:var(--sec);font-size:12px;font-weight:600}
+.prog{position:relative;height:52px;border-radius:14px;background:var(--btn);overflow:hidden;display:flex;align-items:center;justify-content:center;gap:10px;color:var(--c);font-weight:700;font-size:13.5px}
+.prog i{position:absolute;inset:0 auto 0 0;background:rgba(245,165,36,.3);transition:width .3s}
+.prog span{position:relative;display:flex;align-items:center;gap:9px}
+.tabs{display:flex;gap:4px;margin:18px 0 14px;padding:4px;border-radius:14px;background:var(--raised);width:max-content}
+.tabs button{height:36px;padding:0 16px;border-radius:10px;font-weight:700;display:flex;align-items:center;gap:8px}
+.tabs button:hover{color:var(--c)}
+.tabs button.on{background:var(--brand-hl);color:var(--brand)}
+.tabs i{font-style:normal;font-size:11.5px;padding:0 7px;border-radius:99px;background:var(--btn);color:var(--c)}
+.tbl{border-radius:16px;background:var(--raised);overflow:hidden}
+.th,.tr{display:grid;align-items:center;gap:14px;padding:0 18px}
+.mods .th,.mods .tr{grid-template-columns:40px 1.2fr 1.3fr 90px 52px}
+.th{height:40px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--sec);background:#191816}
+.tr{height:58px;border-top:1px solid var(--div)}
+.tr.off{opacity:.5}
+.fi{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:800 10px var(--mono);color:#0b0d10}
+.tr b{color:var(--c);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr .f{font:12.5px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sw{width:44px;height:24px;border-radius:99px;background:var(--btn);position:relative;transition:background .15s}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--sec);transition:transform .15s,background .15s}
+.sw.on{background:var(--brand)}
+.sw.on::after{transform:translateX(20px);background:#1c0d00}
+.vr{display:flex;align-items:center;gap:14px;padding:14px 18px;border-top:1px solid var(--div)}
+.vr:first-child{border:0}
+.vr.sel{background:rgba(245,165,36,.06)}
+.vb{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--brand-hl);color:var(--brand);font-weight:800;flex:none}
+.vr.old .vb{background:var(--btn);color:var(--sec)}
+.vm{flex:1;min-width:0}
+.vm .t{display:flex;align-items:center;gap:8px;color:var(--c);font-weight:800;font-size:15px}
+.vm em{font-style:normal;font-size:11px;font-weight:800;padding:1px 8px;border-radius:99px;background:var(--btn);color:var(--c)}
+.vm em.g{background:var(--brand-hl);color:var(--brand)}
+.vm .n{margin-top:2px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vr .d{font:12px var(--mono);color:var(--sec);text-align:right;line-height:1.6}
+.vr .b{width:104px}
+/* settings */
+.set{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+.box{padding:18px 20px;border-radius:16px;background:var(--raised)}
+.box h3{margin:0 0 10px;color:var(--c);font-size:16px;font-weight:800}
+.kv2 div{display:flex;justify-content:space-between;gap:16px;height:36px;align-items:center;border-top:1px solid var(--div)}
+.kv2 span:last-child{color:var(--c);font:12.5px var(--mono)}
+.box .b{margin-top:12px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <nav class="rail" id="rail"></nav>
+  <header class="bar"><div class="crumbs" id="crumbs"></div><div class="bsp"></div><div id="status" style="display:flex;gap:8px"></div></header>
+  <main id="page"></main>
+  <div id="modal"></div>
+</div>
+<script src="config.js"></script>
+<script>
+"use strict";
+const CFG = Object.assign({name:"Kernel Launcher",tagline:"Mod loader",version:"0.1.0",repo:"",branch:"main"}, window.CONFIG||{});
+const $ = id => document.getElementById(id);
+const stage = $("stage"), page = $("page"), modal = $("modal");
+const q = new URLSearchParams(location.search);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const svg = p => '<svg class="i" viewBox="0 0 24 24">' + p + "</svg>";
+const ic = {
+  power: svg('<path d="M12 3v9"/><path d="M6.3 6.8a8 8 0 1 0 11.4 0"/>'),
+  shield: svg('<path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6z"/>'),
+  check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  play: svg('<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>'),
+  stop: svg('<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/>'),
+  grid: svg('<rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/>'),
+  sliders: svg('<path d="M4 6h8M16 6h4M4 12h2M10 12h10M4 18h10M18 18h2"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>'),
+  search: svg('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>'),
+  down: svg('<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>'),
+  box: svg('<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>'),
+  cal: svg('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>'),
+  tag: svg('<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="7.5" r="1.2"/>'),
+  chev: svg('<path d="M9 6l6 6-6 6"/>'),
+  up: svg('<path d="M20 11a8 8 0 0 0-14.5-4M4 4v4h4M4 13a8 8 0 0 0 14.5 4M20 20v-4h-4"/>'),
+  phone: svg('<rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M11 18h2"/>'),
+  chip: svg('<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/>'),
+  repo: svg('<circle cx="6" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><circle cx="18" cy="8" r="2.4"/><path d="M6 8.4v7.2M18 10.4c0 4-6 3-10.4 5.4"/>'),
+  alert: svg('<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.2v.1"/>')
+};
+const LOGO = '<img src="icon.png" alt="">';
+
+/* ---------- backend ----------
+   Everything the UI needs from the device goes through here. The APK will provide
+   window.LoaderBackend with the same methods; this one only simulates them. */
+const backend = window.LoaderBackend || {
+  async info(){ return {device:"Preview device", android:"14", kernel:"5.15.137-android14", manager:"Simulated"}; },
+  requestRoot(){ return suPrompt(); },           // real app: runs `su`, the root manager shows its own prompt
+  async task(kind){ await sleep({download:850, verify:350, install:650, launch:500}[kind] || 300); },
+  async stop(){ await sleep(120); }
+};
+
+/* ---------- state ---------- */
+let sys = {}, rooted = false, booted = false, M = null, gen = 0;
+let route = {name:"welcome"}, filter = "all", query = "", tab = "mods";
+let running = null, job = null;                       // job = {id, label, pct}
+let installed = {}, off = {};
+try { installed = JSON.parse(localStorage.getItem("installed") || "{}"); off = JSON.parse(localStorage.getItem("modsOff") || "{}"); } catch(e){}
+const chosen = {};
+const save = () => { try { localStorage.setItem("installed", JSON.stringify(installed)); localStorage.setItem("modsOff", JSON.stringify(off)); } catch(e){} };
+const size = n => n == null ? "" : n >= 1048576 ? (n/1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n/1024)) + " KB";
+const base = p => String(p || "").split("/").pop();
+const source = () => CFG.repo ? "github.com/" + CFG.repo : "Local preview";
+const game = id => M && M.games.find(g => g.id === id);
+const ver = g => g.versions[chosen[g.id] || 0];
+const hasUpdate = g => installed[g.id] && installed[g.id] !== g.versions[0].version;
+const mods = v => (v.files || []).filter(f => !/readme|license|\.txt$|\.md$/i.test(f.name));
+
+function fit(){ stage.style.setProperty("--s", Math.min(innerWidth / 1280, innerHeight / 720)); }
+addEventListener("resize", fit);
+
+async function loadManifest(){
+  const local = new URL("../games.json", location.href).href;
+  const remote = CFG.repo ? "https://raw.githubusercontent.com/" + CFG.repo + "/" + CFG.branch + "/games.json" : null;
+  const dev = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  for (const u of (dev ? [local, remote] : [remote, local]).filter(Boolean)){
+    try {
+      const r = await fetch(u, {cache:"no-store"});
+      if (!r.ok) continue;
+      const m = await r.json();
+      m.base = u.replace(/games\.json.*$/, "");
+      m.games = (m.games || []).filter(g => g.versions && g.versions.length);
+      return m;
+    } catch(e){}
+  }
+  throw new Error("Could not load games.json");
+}
+const coverUrl = g => g.cover ? new URL(g.cover, M.base).href : "";
+const preload = g => new Promise(res => { if (!g.cover) return res(); const i = new Image(); i.onload = i.onerror = res; i.src = coverUrl(g); setTimeout(res, 4000); });
+function art(g){
+  let h = 0; for (const c of g.id) h = (h * 31 + c.charCodeAt(0)) % 360;
+  return `<div class="art"><div class="ph" style="background:linear-gradient(135deg,hsl(${h},50%,36%),hsl(${(h + 50) % 360},55%,14%))">${esc(g.name.split(/\s+/).map(w => w[0]).join("").slice(0,2).toUpperCase())}</div>${g.cover ? `<img src="${esc(coverUrl(g))}" alt="" onerror="this.remove()">` : ""}</div>`;
+}
+
+/* ---------- shell: rail + top bar ---------- */
+function shell(){
+  const r = route.name;
+  $("rail").innerHTML = `<div class="rlogo">${LOGO}</div>
+    <button class="rb${r === "library" ? " on" : ""}" data-go="library" title="Library" ${booted ? "" : "disabled"}>${ic.grid}</button>
+    ${booted && M.games.length ? '<div class="rdiv"></div>' + M.games.slice(0, 5).map(g => `<button class="rb game${r === "game" && route.id === g.id ? " on" : ""}" data-game="${esc(g.id)}" title="${esc(g.name)}">${art(g)}${running === g.id ? '<i class="live"></i>' : ""}</button>`).join("") : ""}
+    <div class="rsp"></div>
+    <button class="rb${r === "settings" ? " on" : ""}" data-go="settings" title="Settings" ${booted ? "" : "disabled"}>${ic.sliders}</button>`;
+  const g = r === "game" && game(route.id);
+  $("crumbs").innerHTML = !booted ? `<span class="cur">${esc(CFG.name)}</span>`
+    : g ? `<button data-go="library">Library</button>${ic.chev}<span class="cur">${esc(g.name)}</span>`
+    : `<span class="cur">${r === "settings" ? "Settings" : "Library"}</span>`;
+  const rg = game(running), jg = job && game(job.id);
+  $("status").innerHTML =
+    (jg ? `<div class="pill job"><span class="spin"></span>${esc(jg.name)}<div class="mini"><i style="width:${job.pct}%"></i></div></div>`
+      : rg ? `<div class="pill job on"><i class="dot"></i>${esc(rg.name)} running<button data-stop>Stop</button></div>`
+      : booted ? `<div class="pill"><i class="dot"></i>No game running</div>` : "") +
+    `<div class="pill${rooted ? " on" : ""}"><i class="dot"></i>${rooted ? "Superuser granted" : "Superuser not granted"}</div>`;
+}
+function go(name, id){ route = {name, id}; if (name === "game") tab = "mods"; render(); page.scrollTop = 0; }
+function render(){
+  shell();
+  if (route.name === "library") pLibrary();
+  else if (route.name === "game") pGame();
+  else if (route.name === "settings") pSettings();
+}
+
+/* ---------- 1. welcome ---------- */
+function pWelcome(denied){
+  ++gen; booted = false; rooted = false; route = {name:"welcome"}; shell();
+  page.innerHTML = `<div class="mid">
+    <div class="biglogo">${LOGO}</div>
+    <h1>${esc(CFG.name)}</h1>
+    <p>Boot up to load your library. Games and their mod packs come from your GitHub catalog.</p>
+    <button class="b brand lg" id="boot">${ic.power}Boot Up</button>
+    <div class="hint${denied ? " bad" : ""}">${denied ? ic.alert + "Superuser was denied. Mods can't be installed without root." : ic.shield + "Superuser access is requested when you boot up."}</div>
+    <div class="tiles">
+      <div class="tile"><span>${ic.phone}Device</span><b>${esc(sys.device)}</b></div>
+      <div class="tile"><span>${ic.chip}Kernel</span><b>${esc(sys.kernel)}</b></div>
+      <div class="tile"><span>${ic.shield}Superuser</span><b class="no">Not granted</b></div>
+      <div class="tile"><span>${ic.repo}Catalog</span><b>${esc(source())}</b></div>
+    </div></div>`;
+  $("boot").onclick = async () => {
+    const b = $("boot"); b.disabled = true; b.innerHTML = '<span class="spin"></span>Waiting for superuser';
+    if (await backend.requestRoot()) pBoot(); else pWelcome(true);
+  };
+}
+
+/* ---------- 2. superuser prompt (stand-in for the root manager's own dialog) ---------- */
+function suPrompt(){
+  return new Promise(res => {
+    modal.innerHTML = `<div class="dlg" role="dialog" aria-label="Superuser request">
+      <div class="hd">${ic.shield}Superuser request</div>
+      <div class="bd">
+        <div class="app"><i>${LOGO}</i><div><b>${esc(CFG.name)}</b><span>com.kernel.launcher</span></div></div>
+        <p><b style="color:var(--c)">${esc(CFG.name)}</b> wants full root access to this device. It is used to install mod files and start games.</p>
+        <div class="kv"><div><span>Requested UID</span><span>0 (root)</span></div><div><span>Command</span><span>su -c kernel-launcher</span></div></div>
+        <div class="ft"><small>Preview of your root manager's prompt</small><button class="b" id="deny">Deny</button><button class="b brand" id="grant">${ic.check}Grant</button></div>
+      </div></div>`;
+    modal.classList.add("show");
+    const done = ok => { modal.classList.remove("show"); modal.innerHTML = ""; res(ok); };
+    $("deny").onclick = () => done(false);
+    $("grant").onclick = () => done(true);
+  });
+}
+
+/* ---------- 3. boot ---------- */
+async function pBoot(){
+  const my = ++gen; rooted = true; route = {name:"boot"}; shell();
+  const hold = +q.get("hold") || 0;
+  const steps = [
+    ["Acquiring superuser", async () => { await sleep(350); return "uid=0"; }],
+    ["Reading kernel", async () => { await sleep(280); return sys.kernel; }],
+    ["Fetching catalog", async () => { M = await loadManifest(); return source(); }],
+    ["Indexing games", async () => { await sleep(220); return M.games.length + " games, " + M.games.reduce((n,g) => n + g.versions.length, 0) + " packs"; }],
+    ["Checking installed mods", async () => { await sleep(260); return M.games.filter(g => installed[g.id]).length + " installed"; }],
+    ["Loading covers", async () => { await Promise.all(M.games.map(preload)); return "done"; }]
+  ];
+  page.innerHTML = `<div class="mid">
+    <div class="biglogo">${LOGO}</div>
+    <h1>Booting up</h1>
+    <div class="pbar"><i id="pb"></i></div>
+    <div class="pmeta"><span id="pl">Starting</span><b id="pp">0%</b></div>
+    <div class="steps">${steps.map((s,i) => `<div class="step" id="s${i}"><i class="st">${ic.check}</i>${esc(s[0])}<span></span></div>`).join("")}</div></div>`;
+  let p = 0;
+  const setP = v => { p = v; $("pb").style.width = v + "%"; $("pp").textContent = v + "%"; };
+  async function to(v){
+    while (p < v){
+      if (gen !== my) throw new Error("left");
+      if (hold && p >= hold) await new Promise(() => {});
+      setP(p + 1); await sleep(13);
+    }
+  }
+  for (let i = 0; i < steps.length; i++){
+    const el = $("s" + i); el.className = "step run"; $("pl").textContent = steps[i][0];
+    try {
+      const r = await Promise.all([steps[i][1](), to(Math.round(100 * (i + 1) / steps.length))]);
+      if (gen !== my) return;
+      el.className = "step ok"; el.lastElementChild.textContent = r[0] || "";
+    } catch(e){
+      if (gen !== my) return;
+      el.className = "step fail"; el.lastElementChild.textContent = e.message; $("pl").textContent = "Boot failed";
+      const b = document.createElement("button"); b.className = "b lg"; b.textContent = "Try again"; b.onclick = pBoot; page.firstElementChild.append(b);
+      return;
+    }
+  }
+  $("pl").textContent = "Ready";
+  await sleep(400);
+  if (gen === my){ booted = true; go("library"); }
+}
+
+/* ---------- 4. library ---------- */
+function pLibrary(){
+  const games = M.games, nInst = games.filter(g => installed[g.id]).length, nUpd = games.filter(hasUpdate).length;
+  page.innerHTML = `<div class="lhead"><h1>Library</h1><span class="n">${games.length} ${games.length === 1 ? "game" : "games"}</span></div>
+    <div class="tools">
+      <label class="search">${ic.search}<input id="q" placeholder="Search games..." value="${esc(query)}" spellcheck="false"></label>
+      <div class="seg">${[["all","All",games.length],["installed","Installed",nInst],["updates","Updates",nUpd]].map(t => `<button data-f="${t[0]}" class="${filter === t[0] ? "on" : ""}">${t[1]}<i>${t[2]}</i></button>`).join("")}</div>
+    </div><div class="cards" id="cards"></div>`;
+  const cards = () => {
+    const vis = games.filter(g => (filter === "all" || (filter === "installed" ? installed[g.id] : hasUpdate(g))) && g.name.toLowerCase().includes(query.toLowerCase()));
+    $("cards").innerHTML = vis.length ? vis.map(g => {
+      const v = g.versions[0], n = mods(v).length, busy = job && job.id === g.id;
+      const badge = running === g.id ? '<span class="badge run"><i></i>Running</span>' : hasUpdate(g) ? '<span class="badge upd"><i></i>Update available</span>' : "";
+      return `<div class="gc" data-game="${esc(g.id)}"><div class="gimg">${art(g)}${badge}
+          <button class="fab${running === g.id ? " stop" : ""}" data-play="${esc(g.id)}" title="${running === g.id ? "Stop" : "Start"}">${busy ? '<span class="spin"></span>' : running === g.id ? ic.stop : ic.play}</button></div>
+        <div class="gname">${esc(g.name)}</div>
+        <div class="gsub"><span>v${esc(v.version)}</span><span>&middot;</span><span>${n} ${n === 1 ? "mod" : "mods"}</span><span class="r">${installed[g.id] ? "Installed" : "Not installed"}</span></div></div>`;
+    }).join("") : `<div class="empty">${games.length ? "No games match." : "No games yet. Add one with tools/add_game.py"}</div>`;
+  };
+  cards();
+  $("q").oninput = e => { query = e.target.value; cards(); };
+}
+
+/* ---------- 5. game page ---------- */
+const EXT = {so:"#f5a524", pak:"#4f9cff", json:"#ffd98a", zip:"#c78aff", dll:"#f5a524", apk:"#ff496e"};
+function pGame(){
+  const g = game(route.id); if (!g) return go("library");
+  const vi = chosen[g.id] || 0, v = g.versions[vi], inst = installed[g.id], ms = mods(v), busy = job && job.id === g.id;
+  const label = !inst ? "Install & Start" : inst === v.version ? "Start" : (vi === 0 ? "Update" : "Switch") + " & Start";
+  const action = busy ? `<div class="prog"><i style="width:${job.pct}%"></i><span><span class="spin"></span>${esc(job.label)}</span></div>`
+    : running === g.id ? `<button class="b red lg" data-play="${esc(g.id)}">${ic.stop}Stop</button>`
+    : `<button class="b brand lg" data-play="${esc(g.id)}">${ic.play}${label}</button>`;
+  page.innerHTML = `<div class="gh">
+      <div class="gicon">${art(g)}</div>
+      <div class="ginfo"><h1>${esc(g.name)}</h1><p>${esc(g.description)}</p>
+        <div class="metas">
+          <span class="mono">${ic.box}${esc(g.package || g.id)}</span>
+          <span>${ic.tag}v${esc(v.version)}${vi === 0 ? " (latest)" : ""}</span>
+          <span>${ic.cal}${esc(v.date || "")}</span>
+          <span>${ic.down}${size(v.size)}</span>
+          ${running === g.id ? `<span class="g">${ic.play}Running</span>` : hasUpdate(g) ? `<span class="o">${ic.up}Update available</span>` : inst ? `<span class="g">${ic.check}Installed v${esc(inst)}</span>` : ""}
+        </div></div>
+      <div class="gact">${action}<small>${inst ? "Installed: v" + esc(inst) : "Not installed yet"}</small></div>
+    </div>
+    <div class="tabs"><button data-tab="mods" class="${tab === "mods" ? "on" : ""}">Mods<i>${ms.length}</i></button><button data-tab="versions" class="${tab === "versions" ? "on" : ""}">Versions<i>${g.versions.length}</i></button></div>
+    ${tab === "mods" ? `<div class="tbl mods"><div class="th"><span></span><span>Name</span><span>File</span><span>Size</span><span>On</span></div>
+      ${ms.length ? ms.map(f => {
+        const file = base(f.name), ext = (file.split(".").pop() || "").toLowerCase(), on = !off[g.id + "/" + file];
+        const nice = file.replace(/\.[^.]+$/, "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ");
+        return `<div class="tr${on ? "" : " off"}"><i class="fi" style="background:${EXT[ext] || "#b0bac5"}">${esc(ext.slice(0,4).toUpperCase())}</i><b>${esc(nice)}</b><span class="f">${esc(file)}</span><span>${size(f.size)}</span><button class="sw${on ? " on" : ""}" data-sw="${esc(file)}" aria-label="Toggle ${esc(nice)}"></button></div>`;
+      }).join("") : `<div class="tr" style="grid-template-columns:1fr"><span>This pack has no file list. Re-add it with tools/add_game.py to see its mods here.</span></div>`}</div>`
+    : `<div class="tbl">${g.versions.map((x,i) => `<div class="vr${i === vi ? " sel" : ""}${i ? " old" : ""}">
+        <div class="vb">${i === 0 ? "R" : "O"}</div>
+        <div class="vm"><div class="t">v${esc(x.version)}${i === 0 ? '<em class="g">Latest</em>' : ""}${inst === x.version ? "<em>Installed</em>" : ""}</div><div class="n">${esc((x.notes || []).join("  /  ") || "No notes")}</div></div>
+        <div class="d">${esc(x.date || "")}<br>${size(x.size)} &middot; ${esc((x.sha256 || "").slice(0,8))}</div>
+        <button class="b sm${i === vi ? " brand" : ""}" data-ver="${i}">${i === vi ? ic.check + "Selected" : "Select"}</button></div>`).join("")}</div>`}`;
+}
+
+/* ---------- 6. settings ---------- */
+function pSettings(){
+  page.innerHTML = `<h1>Settings</h1><div class="set">
+    <div class="box"><h3>Catalog</h3><div class="kv2">
+      <div><span>Source</span><span>${esc(source())}</span></div>
+      <div><span>Games</span><span>${M.games.length}</span></div>
+      <div><span>Mod packs</span><span>${M.games.reduce((n,g) => n + g.versions.length, 0)}</span></div></div>
+      <button class="b" data-act="reload">${ic.up}Reload catalog</button></div>
+    <div class="box"><h3>Device</h3><div class="kv2">
+      <div><span>Device</span><span>${esc(sys.device)}</span></div>
+      <div><span>Android</span><span>${esc(sys.android)}</span></div>
+      <div><span>Kernel</span><span>${esc(sys.kernel)}</span></div>
+      <div><span>Superuser</span><span style="color:var(--brand)">Granted</span></div></div></div>
+    <div class="box"><h3>Launcher</h3><div class="kv2">
+      <div><span>Version</span><span>v${esc(CFG.version)}</span></div>
+      <div><span>Installed games</span><span>${Object.keys(installed).length}</span></div></div>
+      <button class="b red" data-act="reset">Forget installed mods</button></div></div>`;
+}
+
+/* ---------- start / stop ---------- */
+async function play(g){
+  if (job) return;
+  if (running === g.id){ await backend.stop(g); running = null; render(); return; }
+  const my = gen, v = ver(g), need = installed[g.id] !== v.version;
+  const steps = (need ? [["download", "Downloading " + base(v.zip)], ["verify", "Verifying checksum"], ["install", "Installing mods"]] : []).concat([["launch", "Launching"]]);
+  for (let i = 0; i < steps.length; i++){
+    job = {id: g.id, label: steps[i][1], pct: Math.round(100 * (i + .5) / steps.length)}; render();
+    if (q.get("holdjob") && i === 1) await new Promise(() => {});
+    await backend.task(steps[i][0], g, v);
+    if (gen !== my) return;
+  }
+  installed[g.id] = v.version; save(); running = g.id; job = null; render();
+}
+
+/* ---------- clicks ---------- */
+stage.addEventListener("click", e => {
+  const t = s => e.target.closest(s);
+  let x;
+  if ((x = t("[data-play]"))){ e.stopPropagation(); play(game(x.dataset.play)); }
+  else if (t("[data-stop]")){ const g = game(running); if (g) play(g); }
+  else if ((x = t("[data-game]"))) go("game", x.dataset.game);
+  else if ((x = t("[data-go]"))) go(x.dataset.go);
+  else if ((x = t("[data-f]"))){ filter = x.dataset.f; render(); }
+  else if ((x = t("[data-tab]"))){ tab = x.dataset.tab; render(); }
+  else if ((x = t("[data-ver]"))){ chosen[route.id] = +x.dataset.ver; render(); }
+  else if ((x = t("[data-sw]"))){ const k = route.id + "/" + x.dataset.sw; if (off[k]) delete off[k]; else off[k] = 1; save(); render(); }
+  else if ((x = t("[data-act]"))){
+    if (x.dataset.act === "reset"){ installed = {}; off = {}; running = null; save(); render(); }
+    else loadManifest().then(m => { M = m; render(); }).catch(() => {});
+  }
+});
+
+/* ---------- go ---------- */
+(async function(){
+  fit();
+  sys = await backend.info();
+  const s = q.get("screen");
+  if (s === "su"){ pWelcome(); $("boot").click(); }
+  else if (s === "denied") pWelcome(true);
+  else if (s === "boot") pBoot();
+  else if (s === "library" || s === "game"){
+    try {
+      M = await loadManifest(); rooted = booted = true;
+      if (q.get("demo")){ installed = {"orbit-runner":"1.1.0", "neon-kart":"2.0.1"}; running = "neon-kart"; }
+      if (s === "game" && M.games.length){ const g = M.games[+q.get("sel") || 0]; route = {name:"game", id:g.id}; tab = q.get("tab") || "mods"; render(); if (q.get("start")) play(g); }
+      else go("library");
+    } catch(e){ pBoot(); }
+  } else pWelcome();
+})();
+</script>
+</body>
+</html>

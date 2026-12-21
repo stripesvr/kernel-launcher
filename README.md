@@ -1,0 +1,65 @@
+# Kernel Launcher
+
+A mod loader UI for rooted Android, plus the catalog it reads from. This repository is the UI only: nothing here touches a device yet.
+
+## See it
+
+```
+python preview.py            # the launcher, in a 1280x720 landscape window
+python preview.py --site     # the catalog website
+python preview.py --shots    # save a PNG of every screen into screenshots/
+```
+
+Only Python 3 and Edge or Chrome are needed.
+
+Flow: **Boot Up** -> superuser request -> boot sequence -> library -> **Start**.
+In the preview the superuser prompt is a stand-in for your root manager's own dialog.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `app/` | The launcher UI. The APK will show this in a full-screen landscape WebView. |
+| `app/config.js` | Name, loader version and the GitHub repository to read the catalog from. |
+| `games.json` | The catalog: every game and every mod version. |
+| `games/<id>/` | Each game's cover picture and `mods-<version>.zip` files. |
+| `index.html` | The website. Works as-is on GitHub Pages. |
+| `worker/` | The private upload page. Only your IP address can open it. |
+| `tools/add_game.py` | Adds a game or a new mod version from the command line instead. |
+
+The catalog starts empty. Add games through the upload page, or with the tool below.
+
+## Add a game or a new version
+
+```
+python tools/add_game.py my-game --name "My Game" --version 1.0.0 --zip path/to/mods.zip --cover path/to/picture.png --package com.studio.mygame --desc "One line." --note "First release"
+python tools/add_game.py my-game --version 1.1.0 --zip path/to/mods.zip --note "What changed"
+```
+
+Then commit and push. Old versions stay listed, so the launcher and the website can roll back to them, and a published version is never overwritten.
+
+## Upload page (only your IP)
+
+GitHub Pages is a plain file host: it cannot check who is visiting, and anything in its pages is readable by everyone. So the upload page is a small Cloudflare Worker in `worker/`. It checks the visitor's address on the server. Everyone else gets a 404, and your address is stored as a Worker secret, never in a page or in this repository.
+
+The form takes the game name, the app package (`com.…`), a description, the icon and the mods `.zip`, plus a version number. The zip becomes a GitHub Release asset and `games.json` is updated for you. The website shows it about a minute later.
+
+One-time setup (free Cloudflare account needed):
+
+1. In `worker/wrangler.toml`, check that `REPO` is your repository.
+2. `cd worker` then `npx wrangler deploy`. It prints your upload address.
+3. Open that address. It shows the IP you are visiting from.
+4. `npx wrangler secret put ALLOWED_IPS` and paste that IP.
+5. On GitHub: Settings > Developer settings > Fine-grained tokens. Create one for this repository only with **Contents: Read and write**.
+6. `npx wrangler secret put GITHUB_TOKEN` and paste the token.
+
+Limits: zips up to 100 MB. If your internet provider changes your IP, repeat step 4. Anyone on your own network shares your IP and can open the page too.
+
+## Where it lives
+
+- Repository: https://github.com/stripesvr/kernel-launcher
+- Website: https://stripesvr.github.io/kernel-launcher/
+
+## Hooking up the real APK later
+
+All device work goes through one object in `app/index.html` called `backend` (`info`, `requestRoot`, `task`, `stop`). The APK supplies `window.LoaderBackend` with the same methods and the UI stays unchanged.
