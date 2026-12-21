@@ -1,6 +1,8 @@
 package com.kernel.launcher;
 
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -19,6 +21,7 @@ import java.security.MessageDigest;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.zip.ZipEntry;
@@ -94,7 +97,7 @@ public class Backend {
                 o.put("device", Build.MODEL == null ? "Android device" : Build.MODEL);
                 o.put("android", Build.VERSION.RELEASE);
                 o.put("kernel", String.valueOf(System.getProperty("os.version")));
-                o.put("manager", "su");
+                o.put("manager", managerName());
                 okJson(id, o.toString());
             } catch (Exception e) {
                 fail(id, e.getMessage());
@@ -102,16 +105,85 @@ public class Backend {
         });
     }
 
+    /** Root managers we know how to open, in the order we look for them. */
+    private static final String[][] MANAGERS = {
+            {"com.sukisu.ultra", "SukiSU Ultra"},
+            {"io.github.sukisu.ultra", "SukiSU Ultra"},
+            {"com.sukisu.manager", "SukiSU"},
+            {"me.weishu.kernelsu", "KernelSU"},
+            {"com.rifsxd.ksunext", "KernelSU Next"},
+            {"com.topjohnwu.magisk", "Magisk"},
+            {"io.github.vvb2060.magisk", "Magisk"},
+    };
+    /** Places a su binary can live. KernelSU-style managers answer on the first one. */
+    private static final String[] SU_PATHS = {
+            "su", "/system/bin/su", "/system/xbin/su", "/sbin/su", "/debug_ramdisk/su",
+            "/data/adb/ksu/bin/su", "/data/adb/su/bin/su"};
+
+    private String managerPackage() {
+        PackageManager pm = ctx.getPackageManager();
+        for (String[] m : MANAGERS) {
+            try {
+                pm.getPackageInfo(m[0], 0);
+                return m[0];
+            } catch (PackageManager.NameNotFoundException ignored) { }
+        }
+        return null;
+    }
+
+    private String managerName() {
+        String pkg = managerPackage();
+        if (pkg == null) return "none found";
+        for (String[] m : MANAGERS) if (m[0].equals(pkg)) return m[1];
+        return pkg;
+    }
+
     @JavascriptInterface
     public void requestRoot(final String id, String arg) {
         pool.execute(() -> {
+            JSONObject res = new JSONObject();
             try {
-                // Runs the root helper, which shows its own grant/deny prompt.
-                Process p = new ProcessBuilder("su", "-c", "id -u")
-                        .redirectErrorStream(true).start();
-                String out = readAll(p.getInputStream()).trim();
-                p.waitFor();
-                okBool(id, out.contains("0"));
+                StringBuilder why = new StringBuilder();
+                boolean granted = false;
+                for (String su : SU_PATHS) {
+                    try {
+                        // The root manager is asked here. KernelSU-family managers only
+                        // answer for apps switched on in their Superuser list; Magisk asks.
+                        Process p = new ProcessBuilder(su, "-c", "id").redirectErrorStream(true).start();
+                        if (!p.waitFor(60, TimeUnit.SECONDS)) {
+                            p.destroy();
+                            why.append(su).append(": no answer in 60s; ");
+                            continue;
+                        }
+                        String out = readAll(p.getInputStream()).trim();
+                        if (out.contains("uid=0")) { granted = true; break; }
+                        why.append(su).append(": ").append(out.isEmpty() ? "exit " + p.exitValue() : firstLine(out)).append("; ");
+                    } catch (Exception e) {
+                        // not at this path; try the next one
+                    }
+                }
+                res.put("ok", granted);
+                res.put("manager", managerName());
+                res.put("canOpen", managerPackage() != null);
+                res.put("detail", granted ? "" : (why.length() == 0 ? "No su binary found" : why.toString().trim()));
+                okJson(id, res.toString());
+            } catch (Exception e) {
+                fail(id, e.getMessage());
+            }
+        });
+    }
+
+    /** Opens the root manager app so the user can switch this app on. */
+    @JavascriptInterface
+    public void openManager(final String id, String arg) {
+        pool.execute(() -> {
+            try {
+                String pkg = managerPackage();
+                Intent i = pkg == null ? null : ctx.getPackageManager().getLaunchIntentForPackage(pkg);
+                if (i == null) { okBool(id, false); return; }
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(i);
+                okBool(id, true);
             } catch (Exception e) {
                 okBool(id, false);
             }
@@ -340,6 +412,12 @@ public class Backend {
 
     private static String safe(String s) {
         return s.replaceAll("[^A-Za-z0-9._-]", "_");
+    }
+
+    private static String firstLine(String s) {
+        int n = s.indexOf('\n');
+        String t = n < 0 ? s : s.substring(0, n);
+        return t.length() > 120 ? t.substring(0, 120) : t;
     }
 
     private static String shQuote(String s) {

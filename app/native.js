@@ -22,7 +22,14 @@
   }
   window.LoaderBackend = {
     info: function () { return call("info"); },
-    requestRoot: function () { return call("requestRoot"); },
+    // Resolves true/false for the UI; the reason for a "no" is kept in window.__rootInfo.
+    requestRoot: function () {
+      return call("requestRoot").then(function (r) {
+        var o = r && typeof r === "object" ? r : {};
+        window.__rootInfo = o; return !!o.ok;
+      });
+    },
+    openManager: function () { return call("openManager"); },
     task: function (kind, g, v) { return call("task", JSON.stringify({kind: kind, version: v, game: {id: g.id, name: g.name, "package": g.package}})); },
     stop: function (g) { return call("stop", JSON.stringify({game: {id: g.id}})); }
   };

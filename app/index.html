@@ -16,9 +16,10 @@ button,input{font:inherit;color:inherit;border:0;background:none;padding:0;outli
 button{cursor:pointer}
 svg.i{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .mono{font-family:var(--mono)}
-/* Fixed 1280x720 landscape stage, scaled to fit the window or screen. */
-#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform:translate(-50%,-50%) scale(var(--s,1));
-  font:500 14px/1.45 var(--ui);color:var(--text);background:#0a0a09;overflow:hidden}
+/* The stage fills the whole screen. It is laid out at a 720px design height and scaled by
+   height, so any aspect ratio works with no bars around it. JS sets --s, --w and --h. */
+#stage{position:fixed;left:0;top:0;width:var(--w,1280px);height:var(--h,720px);transform:scale(var(--s,1));transform-origin:0 0;
+  font:500 14px/1.45 var(--ui);color:var(--text);background:#0a0a09;overflow:hidden;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 /* rail */
 .rail{position:absolute;inset:0 auto 0 0;width:64px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px 0 12px}
 .rlogo{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:var(--brand);margin-bottom:6px}
@@ -129,7 +130,7 @@ h1{margin:0;color:var(--c);font-size:28px;font-weight:800;letter-spacing:-.01em}
 .seg button:hover{color:var(--c)}
 .seg button.on{background:var(--brand-hl);color:var(--brand)}
 .seg i{font-style:normal;font-size:11px;padding:0 6px;border-radius:99px;background:var(--btn);color:var(--c)}
-.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
 .gc{position:relative;padding:12px;border-radius:16px;background:var(--raised);cursor:pointer;transition:transform .14s,box-shadow .14s,background .14s}
 .gc:hover{transform:translateY(-3px);background:#191816;box-shadow:0 12px 28px rgba(0,0,0,.35)}
 .gimg{position:relative;aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:var(--bg)}
@@ -198,6 +199,8 @@ h1{margin:0;color:var(--c);font-size:28px;font-weight:800;letter-spacing:-.01em}
 .kv2 div{display:flex;justify-content:space-between;gap:16px;height:36px;align-items:center;border-top:1px solid var(--div)}
 .kv2 span:last-child{color:var(--c);font:12.5px var(--mono)}
 .box .b{margin-top:12px}
+.why{max-width:560px;margin:8px auto 0;text-align:center;font:12px/1.5 var(--mono);color:var(--sec);overflow-wrap:anywhere}
+.mgr{margin-top:12px}
 </style>
 </head>
 <body>
@@ -273,8 +276,16 @@ const mods = v => (v.files || []).filter(f => !NOISE.test(f.name));
 const entry = v => v.entry || (v.files || []).map(f => f.name).filter(n => /(^|\/)run\.sh$/.test(n)).sort((a,b) => a.split("/").length - b.split("/").length)[0] || "";
 const role = n => /(^|\/)run\.sh$/.test(n) ? "Start script" : /\.so$/.test(n) ? "Payload" : !/\.[^\/.]+$/.test(n) ? "Binary" : /\.sh$/.test(n) ? "Script" : "Data";
 
-function fit(){ stage.style.setProperty("--s", Math.min(innerWidth / 1280, innerHeight / 720)); }
-addEventListener("resize", fit);
+function fit(){
+  const vw = innerWidth || document.documentElement.clientWidth, vh = innerHeight || document.documentElement.clientHeight;
+  if (!vw || !vh) return;                       // a WebView can report 0 before its first layout
+  const s = Math.max(.5, Math.min(vh / 720, vw / 1000));   // never narrower than 1000 design px
+  const st = stage.style;
+  st.setProperty("--s", s); st.setProperty("--w", (vw / s) + "px"); st.setProperty("--h", (vh / s) + "px");
+}
+addEventListener("resize", fit); addEventListener("orientationchange", fit); addEventListener("load", fit);
+if (window.visualViewport) visualViewport.addEventListener("resize", fit);
+fit(); setTimeout(fit, 120); setTimeout(fit, 600);   // WebViews settle their size a moment after start
 
 async function loadManifest(){
   const local = new URL("../games.json", location.href).href;
@@ -334,17 +345,29 @@ function pWelcome(denied){
     <h1>${esc(CFG.name)}</h1>
     <p>Boot up to load your library. Games and their mod packs come from your GitHub catalog.</p>
     <button class="b brand lg" id="boot">${ic.power}Boot Up</button>
-    <div class="hint${denied ? " bad" : ""}">${denied ? ic.alert + "Superuser was denied. Mods can't be installed without root." : ic.shield + "Superuser access is requested when you boot up."}</div>
+    <div class="hint${denied ? " bad" : ""}">${denied ? ic.alert + esc(deniedText()) : ic.shield + "Superuser access is requested when you boot up."}</div>
+    ${denied && (window.__rootInfo || {}).detail ? `<div class="why">${esc(window.__rootInfo.detail)}</div>` : ""}
+    ${denied && (window.__rootInfo || {}).canOpen ? `<button class="b mgr" id="openmgr">${ic.shield}Open ${esc(window.__rootInfo.manager)}</button>` : ""}
     <div class="tiles">
       <div class="tile"><span>${ic.phone}Device</span><b>${esc(sys.device)}</b></div>
       <div class="tile"><span>${ic.chip}Kernel</span><b>${esc(sys.kernel)}</b></div>
-      <div class="tile"><span>${ic.shield}Superuser</span><b class="no">Not granted</b></div>
+      <div class="tile"><span>${ic.shield}Superuser</span><b class="no">${denied ? "Not granted" : esc(sys.manager && sys.manager !== "Simulated" ? sys.manager : "Not granted")}</b></div>
       <div class="tile"><span>${ic.repo}Catalog</span><b>${esc(source())}</b></div>
     </div></div>`;
+  if ($("openmgr")) $("openmgr").onclick = () => backend.openManager && backend.openManager();
   $("boot").onclick = async () => {
     const b = $("boot"); b.disabled = true; b.innerHTML = '<span class="spin"></span>Waiting for superuser';
-    if (await backend.requestRoot()) pBoot(); else pWelcome(true);
+    let ok = false;
+    try { ok = await backend.requestRoot(); } catch (e) { window.__rootInfo = {detail: String(e && e.message || e)}; }
+    if (ok) pBoot(); else pWelcome(true);
   };
+}
+function deniedText(){
+  const i = window.__rootInfo || {};
+  if (!i.manager) return "Superuser was denied. Mods can't be installed without root.";
+  if (i.manager === "none found") return "No root manager found. Install SukiSU, KernelSU or Magisk first.";
+  if (/Magisk/.test(i.manager)) return "Superuser was denied. Allow " + CFG.name + " in " + i.manager + ", then Boot Up again.";
+  return i.manager + " has not granted root yet. Open it, switch on " + CFG.name + " under Superuser, then Boot Up again.";
 }
 
 /* ---------- 2. superuser prompt (stand-in for the root manager's own dialog) ---------- */
@@ -527,7 +550,7 @@ stage.addEventListener("click", e => {
   sys = await backend.info();
   const s = q.get("screen");
   if (s === "su"){ pWelcome(); $("boot").click(); }
-  else if (s === "denied") pWelcome(true);
+  else if (s === "denied"){ if (q.get("mgr")) window.__rootInfo = {ok:false, manager:"SukiSU Ultra", canOpen:true, detail:"su: Permission denied; /system/bin/su: exit 1"}; pWelcome(true); }
   else if (s === "boot") pBoot();
   else if (s === "library" || s === "game"){
     try {

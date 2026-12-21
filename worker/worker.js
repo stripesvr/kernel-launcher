@@ -301,6 +301,7 @@ Array.prototype.forEach.call(document.querySelectorAll(".tab"), function(t){
 });
 $("apk").onchange = function(){ var f = $("apk").files[0]; if (f) $("apkName").textContent = f.name + "  (" + (f.size / 1048576).toFixed(1) + " MB)"; };
 $("game").onchange = function(){
+  $("icon").value = "";
   var g = games.filter(function(x){ return x.id === $("game").value; })[0];
   $("name").value = g ? g.name : ""; $("pkg").value = g ? g.package : ""; $("desc").value = g ? g.description : "";
   $("ver").value = g ? bump(g.versions[0].version) : "1.0.0";
@@ -390,6 +391,14 @@ $("f").onsubmit = async function(e){
       icon: icon ? {ext: icon.name.split(".").pop(), data: await dataOf(icon)} : null}), "application/json");
     bar(100); say($("name").value + " v" + ver + " is published. The website updates in about a minute.", "ok");
     $("zip").value = ""; $("zipName").textContent = "Mods .zip";
+    // The icon must not carry over: the next upload would re-send it and overwrite another game's cover.
+    $("icon").value = ""; $("iconName").textContent = "Game icon"; $("pic").textContent = "PNG";
+    $("game").value = ""; $("name").value = ""; $("pkg").value = ""; $("desc").value = ""; $("notes").value = ""; $("ver").value = "1.0.0";
+    fetch("/api/games").then(function(r){ return r.json(); }).then(function(d){
+      games = d.games || [];
+      $("game").length = 1;
+      games.forEach(function(g){ var o = document.createElement("option"); o.value = g.id; o.textContent = g.name + "  (v" + g.versions[0].version + ")"; $("game").append(o); });
+    }).catch(function(){});
   } catch(err){ bar(0); say(err.message, "err"); }
   $("go").disabled = false;
 };

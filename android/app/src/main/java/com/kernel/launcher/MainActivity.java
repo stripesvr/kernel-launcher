@@ -39,6 +39,11 @@ public class MainActivity extends Activity {
         cfg.setDomStorageEnabled(true);
         cfg.setMediaPlaybackRequiresUserGesture(false);
         cfg.setCacheMode(WebSettings.LOAD_DEFAULT);
+        cfg.setTextZoom(100);              // ignore the system font scale: the UI is laid out for 100%
+        cfg.setSupportZoom(false);
+        cfg.setBuiltInZoomControls(false);
+        web.setBackgroundColor(0xFF000000);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         web.addJavascriptInterface(new Backend(this, web), "AndroidBackend");
 

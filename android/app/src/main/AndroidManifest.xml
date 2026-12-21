@@ -3,6 +3,17 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Lets the app see which root manager is installed, so it can open it. -->
+    <queries>
+        <package android:name="com.sukisu.ultra" />
+        <package android:name="io.github.sukisu.ultra" />
+        <package android:name="com.sukisu.manager" />
+        <package android:name="me.weishu.kernelsu" />
+        <package android:name="com.rifsxd.ksunext" />
+        <package android:name="com.topjohnwu.magisk" />
+        <package android:name="io.github.vvb2060.magisk" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
