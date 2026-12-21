@@ -248,7 +248,11 @@ const LOGO = '<img src="icon.png" alt="">';
    window.LoaderBackend with the same methods; this one only simulates them. */
 const backend = window.LoaderBackend || {
   async info(){ return {device:"Preview device", android:"14", kernel:"5.15.137-android14", manager:"Simulated"}; },
-  requestRoot(){ return suPrompt(); },           // real app: runs `su`, the root manager shows its own prompt
+  async requestRoot(){                               // real app: runs `su` (see native.js)
+    await sleep(700);
+    if (q.get("fail")){ window.__rootInfo = {ok:false, manager:"SukiSU Ultra", canOpen:true, detail:"su: Permission denied"}; return false; }
+    return true;
+  },
   // Real app, per kind:  download = fetch version.zip;  verify = compare sha256;
   //   extract = unzip into the launcher's own folder;  run = su -c "sh <folder>/<entry>" (entry is the pack's run.sh);
   //   wait = read the script's output until it reports the game is injected.
@@ -356,9 +360,8 @@ function pWelcome(denied){
     </div></div>`;
   if ($("openmgr")) $("openmgr").onclick = () => backend.openManager && backend.openManager();
   $("boot").onclick = async () => {
-    const b = $("boot"); b.disabled = true; b.innerHTML = '<span class="spin"></span>Waiting for superuser';
-    let ok = false;
-    try { ok = await backend.requestRoot(); } catch (e) { window.__rootInfo = {detail: String(e && e.message || e)}; }
+    const b = $("boot"); b.disabled = true;
+    const ok = await rootDialog();
     if (ok) pBoot(); else pWelcome(true);
   };
 }
@@ -371,20 +374,47 @@ function deniedText(){
 }
 
 /* ---------- 2. superuser prompt (stand-in for the root manager's own dialog) ---------- */
-function suPrompt(){
+function rootDialog(){
   return new Promise(res => {
-    modal.innerHTML = `<div class="dlg" role="dialog" aria-label="Superuser request">
-      <div class="hd">${ic.shield}Superuser request</div>
-      <div class="bd">
-        <div class="app"><i>${LOGO}</i><div><b>${esc(CFG.name)}</b><span>com.kernel.launcher</span></div></div>
-        <p><b style="color:var(--c)">${esc(CFG.name)}</b> wants full root access to this device. It is used to install mod files and start games.</p>
-        <div class="kv"><div><span>Requested UID</span><span>0 (root)</span></div><div><span>Command</span><span>su -c kernel-launcher</span></div></div>
-        <div class="ft"><small>Preview of your root manager's prompt</small><button class="b" id="deny">Deny</button><button class="b brand" id="grant">${ic.check}Grant</button></div>
-      </div></div>`;
-    modal.classList.add("show");
-    const done = ok => { modal.classList.remove("show"); modal.innerHTML = ""; res(ok); };
-    $("deny").onclick = () => done(false);
-    $("grant").onclick = () => done(true);
+    const close = ok => { removeEventListener("focus", retryOnReturn); document.removeEventListener("visibilitychange", retryOnReturn); modal.classList.remove("show"); modal.innerHTML = ""; res(ok); };
+    let state = "ask", busy = false;
+    const head = `<div class="hd">${ic.shield}Superuser request</div>`;
+    const app = `<div class="app"><i>${LOGO}</i><div><b>${esc(CFG.name)}</b><span>com.kernel.launcher</span></div></div>`;
+    const show = html => { modal.innerHTML = `<div class="dlg" role="dialog" aria-label="Superuser request">${head}<div class="bd">${app}${html}</div></div>`; modal.classList.add("show"); };
+    const ask = () => {
+      state = "ask";
+      show(`<p><b style="color:var(--c)">${esc(CFG.name)}</b> wants full root access to this device. It is used to install mod files and start games.</p>
+        <div class="kv"><div><span>Requested UID</span><span>0 (root)</span></div><div><span>Manager</span><span>${esc(sys.manager && sys.manager !== "Simulated" ? sys.manager : "your root manager")}</span></div></div>
+        <div class="ft"><small>You can change this later in your root manager.</small><button class="b" id="dn">Deny</button><button class="b brand" id="ok">${ic.check}Allow</button></div>`);
+      $("dn").onclick = () => close(false); $("ok").onclick = attempt;
+    };
+    const attempt = async () => {
+      if (busy) return; busy = true; state = "wait";
+      show(`<p>Asking ${esc(sys.manager && sys.manager !== "Simulated" ? sys.manager : "the root manager")} for root...</p>
+        <div class="ft"><span class="spin"></span><small>If your manager shows its own window, allow it there.</small><button class="b" id="cn">Cancel</button></div>`);
+      $("cn").onclick = () => close(false);
+      let ok = false;
+      try { ok = await backend.requestRoot(); } catch (e) { window.__rootInfo = {detail: String(e && e.message || e)}; }
+      busy = false;
+      if (!modal.classList.contains("show") || state !== "wait") return;   // cancelled meanwhile
+      if (ok) return close(true);
+      refused();
+    };
+    const refused = () => {
+      state = "refused";
+      const i = window.__rootInfo || {};
+      show(`<p>${esc(deniedText())}</p>
+        ${i.detail ? `<div class="why" style="text-align:left;margin:12px 0 0">${esc(i.detail)}</div>` : ""}
+        <p style="margin-top:12px;font-size:12px;color:var(--sec)">It checks again by itself when you come back to this app.</p>
+        <div class="ft" style="justify-content:flex-end">
+          ${i.canOpen ? `<button class="b brand" id="om">Open ${esc(i.manager)}</button>` : ""}
+          <button class="b" id="ag">Try again</button><button class="b" id="cl">Close</button></div>`);
+      if ($("om")) $("om").onclick = () => backend.openManager && backend.openManager();
+      $("ag").onclick = attempt; $("cl").onclick = () => close(false);
+    };
+    const retryOnReturn = () => { if (state === "refused" && !document.hidden) attempt(); };
+    addEventListener("focus", retryOnReturn); document.addEventListener("visibilitychange", retryOnReturn);
+    ask();
   });
 }
 
