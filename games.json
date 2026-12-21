@@ -438,5 +438,19 @@
         }
       ]
     }
-  ]
+  ],
+  "app": {
+    "versions": [
+      {
+        "version": "0.2.0",
+        "date": "2026-12-21",
+        "apk": "https://github.com/stripesvr/kernel-launcher/releases/download/app-v0.2.0/kernel-launcher-0.2.0.apk",
+        "size": 1194502,
+        "sha256": "76e7f284ce08c9c55729ff594cdc2c5ed059d1398b2af75689bc912e62b29958",
+        "notes": [
+          "NEW UI, NEW METHOD, NEW PEOPLE"
+        ]
+      }
+    ]
+  }
 }
