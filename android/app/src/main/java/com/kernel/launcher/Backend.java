@@ -12,15 +12,16 @@ import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -37,15 +38,18 @@ public class Backend {
 
     private final Context ctx;
     private final WebView web;
-    private final ExecutorService pool = Executors.newSingleThreadExecutor();
-    private final Map<String, Job> jobs = new HashMap<>();
+    private volatile String su = "su";          // the su path that last answered
+    private final ExecutorService pool = Executors.newCachedThreadPool();
+    private final Map<String, Job> jobs = new ConcurrentHashMap<>();
 
     /** Per-game working state, carried across the download/verify/extract/run steps. */
     private static final class Job {
         File zip;
         File dir;
         String entry;
-        Process proc;
+        volatile Process proc;
+        volatile boolean cancelled;
+        volatile long lastOutput;
         final StringBuilder log = new StringBuilder();
     }
 
@@ -79,12 +83,50 @@ public class Backend {
     }
 
     private Job job(String gid) {
-        Job j = jobs.get(gid);
-        if (j == null) {
-            j = new Job();
-            jobs.put(gid, j);
+        return jobs.computeIfAbsent(gid, k -> new Job());
+    }
+
+    /**
+     * Failures carry a code in front so the UI knows what to offer:
+     * NOROOT, MISSING, BADPACK, FAILED, STUCK or CANCELLED.
+     */
+    private static Exception err(String code, String message) {
+        return new Exception(code + ": " + message);
+    }
+
+    private static void check(Job j) throws Exception {
+        if (j.cancelled) throw err("CANCELLED", "Cancelled");
+    }
+
+    private boolean hasRoot() {
+        Process p = null;
+        try {
+            p = new ProcessBuilder(su, "-c", "id").redirectErrorStream(true).start();
+            return p.waitFor(20, TimeUnit.SECONDS) && readAll(p.getInputStream()).contains("uid=0");
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (p != null) p.destroy();
         }
-        return j;
+    }
+
+    /** Ends a start script that is still going, including the root shell behind su. */
+    private void kill(Job j) {
+        Process p = j.proc;
+        if (p == null || !p.isAlive()) return;
+        if (j.dir != null && j.entry != null) {
+            try {
+                String path = new File(j.dir, j.entry).getAbsolutePath();
+                // the script and everything it started, children first
+                String cmd = "t(){ for c in $(pgrep -P $1); do t $c; done; kill $1 2>/dev/null; }; "
+                        + "for p in $(pgrep -f " + shQuote(path) + "); do [ $p != $$ ] && t $p; done";
+                Process k = new ProcessBuilder(su, "-c", cmd)
+                        .redirectErrorStream(true).start();
+                k.waitFor(5, TimeUnit.SECONDS);
+                k.destroy();
+            } catch (Exception ignored) { }
+        }
+        p.destroy();
     }
 
     // ---- bridge methods ----
@@ -156,7 +198,7 @@ public class Backend {
                             continue;
                         }
                         String out = readAll(p.getInputStream()).trim();
-                        if (out.contains("uid=0")) { granted = true; break; }
+                        if (out.contains("uid=0")) { granted = true; this.su = su; break; }
                         why.append(su).append(": ").append(out.isEmpty() ? "exit " + p.exitValue() : firstLine(out)).append("; ");
                     } catch (Exception e) {
                         // not at this path; try the next one
@@ -190,23 +232,34 @@ public class Backend {
         });
     }
 
+    /** A quick "do we still have root?" for when the app comes back to the front. */
+    @JavascriptInterface
+    public void checkRoot(final String id, String arg) {
+        pool.execute(() -> okBool(id, hasRoot()));
+    }
+
     @JavascriptInterface
     public void task(final String id, final String arg) {
         pool.execute(() -> {
             try {
                 JSONObject a = new JSONObject(arg);
                 String kind = a.getString("kind");
-                JSONObject g = a.getJSONObject("game");
+                String gid = a.getJSONObject("game").getString("id");
                 JSONObject v = a.optJSONObject("version");
-                Job j = job(g.getString("id"));
+                if (kind.equals("download")) {          // a new attempt drops whatever was left
+                    Job old = jobs.remove(gid);
+                    if (old != null) { old.cancelled = true; kill(old); }
+                }
+                Job j = job(gid);
                 switch (kind) {
-                    case "download": download(j, g.getString("id"), v); break;
+                    case "download": download(j, gid, v); break;
                     case "verify":   verify(j, v); break;
-                    case "extract":  extract(j, g.getString("id"), v); break;
-                    case "run":      run(j); break;
+                    case "extract":  extract(j, gid, v); break;
+                    case "run":      run(j, gid, v); break;
                     case "wait":     awaitReady(j); break;
                     default:         Thread.sleep(150);
                 }
+                check(j);
                 ok(id);
             } catch (Exception e) {
                 fail(id, e.getMessage());
@@ -219,8 +272,8 @@ public class Backend {
         pool.execute(() -> {
             try {
                 JSONObject a = new JSONObject(arg);
-                Job j = jobs.get(a.getJSONObject("game").getString("id"));
-                if (j != null && j.proc != null && j.proc.isAlive()) j.proc.destroy();
+                Job j = jobs.remove(a.getJSONObject("game").getString("id"));
+                if (j != null) { j.cancelled = true; kill(j); }
                 ok(id);
             } catch (Exception e) {
                 fail(id, e.getMessage());
@@ -238,7 +291,8 @@ public class Backend {
 
     private void download(Job j, String gid, JSONObject v) throws Exception {
         String url = v.getString("zip");
-        j.zip = new File(packDir(gid), "mods-" + safe(v.getString("version")) + ".zip");
+        File zip = new File(packDir(gid), "mods-" + safe(v.getString("version")) + ".zip");
+        File part = new File(packDir(gid), zip.getName() + "." + System.nanoTime() + ".part");
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setInstanceFollowRedirects(true);
         c.setConnectTimeout(20000);
@@ -247,9 +301,20 @@ public class Backend {
         if (c.getResponseCode() / 100 != 2) {
             throw new Exception("Download failed (HTTP " + c.getResponseCode() + ")");
         }
-        try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(j.zip)) {
-            copy(in, out);
+        try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(part)) {
+            byte[] buf = new byte[65536];
+            int r;
+            while ((r = in.read(buf)) > 0) {
+                check(j);
+                out.write(buf, 0, r);
+            }
+            out.flush();
+            check(j);
+            zip.delete();
+            if (!part.renameTo(zip)) throw new Exception("Could not save the download");
+            j.zip = zip;
         } finally {
+            part.delete();
             c.disconnect();
         }
     }
@@ -280,9 +345,10 @@ public class Backend {
         try (ZipInputStream zin = new ZipInputStream(new java.io.FileInputStream(j.zip))) {
             ZipEntry e;
             while ((e = zin.getNextEntry()) != null) {
+                check(j);
                 File out = new File(j.dir, e.getName());
                 if (!out.getCanonicalPath().startsWith(canonicalRoot)) {
-                    throw new Exception("Refusing unsafe path in zip: " + e.getName());
+                    throw err("BADPACK", "Refusing unsafe path in zip: " + e.getName());
                 }
                 if (e.isDirectory()) {
                     out.mkdirs();
@@ -298,25 +364,53 @@ public class Backend {
         }
         j.entry = v.optString("entry", "");
         if (j.entry.isEmpty()) j.entry = findRunSh(j.dir, j.dir.getPath().length() + 1);
-        if (j.entry == null || j.entry.isEmpty()) throw new Exception("This pack has no run.sh");
+        if (j.entry == null || j.entry.isEmpty()) throw err("BADPACK", "This pack has no run.sh");
+        new File(j.dir, READY).createNewFile();     // only a finished unpack is ever run
     }
 
-    private void run(Job j) throws Exception {
-        if (j.dir == null || j.entry == null) throw new Exception("Pack is not ready");
+    private static final String READY = ".kl-ready";
+
+    private void run(Job j, String gid, JSONObject v) throws Exception {
+        // After the app has been closed nothing is in memory, so find the pack on disk again.
+        if (j.dir == null || j.entry == null) {
+            File dir = new File(packDir(gid), safe(v.getString("version")));
+            if (!new File(dir, READY).exists()) throw err("MISSING", "The pack is not on this device");
+            String entry = v.optString("entry", "");
+            if (entry.isEmpty()) entry = findRunSh(dir, dir.getPath().length() + 1);
+            if (entry == null || entry.isEmpty()) throw err("BADPACK", "This pack has no run.sh");
+            j.dir = dir;
+            j.entry = entry;
+        }
         File script = new File(j.dir, j.entry);
-        if (!script.exists()) throw new Exception("run.sh is missing from the pack");
+        if (!script.exists()) throw err("MISSING", "run.sh is missing from the pack");
+        if (!hasRoot()) throw err("NOROOT", "Root was refused");
+        check(j);
+        kill(j);
+        // A new buffer each time, so an old run's "injected" cannot count for this one.
+        final StringBuilder log = j.log;
+        synchronized (log) { log.setLength(0); }
+        j.lastOutput = System.currentTimeMillis();
         // Hand the pack's run.sh to the root shell. The script stages its own files
         // and starts the game itself.
         String cmd = "sh " + shQuote(script.getAbsolutePath());
-        j.proc = new ProcessBuilder("su", "-c", cmd).redirectErrorStream(true).start();
+        try {
+            j.proc = new ProcessBuilder(su, "-c", cmd).redirectErrorStream(true).start();
+        } catch (IOException e) {
+            throw err("NOROOT", "su could not be started");
+        }
+        if (j.cancelled) {                      // Cancel arrived while su was starting
+            kill(j);
+            check(j);
+        }
 
         final Process p = j.proc;
-        final StringBuilder log = j.log;
         Thread reader = new Thread(() -> {
             try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
                 String line;
                 while ((line = br.readLine()) != null) {
+                    if (j.proc != p) break;
                     synchronized (log) { log.append(line).append('\n'); }
+                    j.lastOutput = System.currentTimeMillis();
                 }
             } catch (Exception ignored) { }
         });
@@ -327,27 +421,47 @@ public class Backend {
         // or report a failure if it exits with an error first.
         long deadline = System.currentTimeMillis() + 12000;
         while (System.currentTimeMillis() < deadline) {
+            check(j);
             if (marker(log, "armed") || marker(log, "starting") || marker(log, "injection")) return;
             if (!p.isAlive()) {
-                if (p.exitValue() != 0) throw new Exception(tail(log));
+                reader.join(1000);
+                if (p.exitValue() != 0) throw scriptFailure(j);
                 return;
             }
             Thread.sleep(150);
         }
     }
 
+    private Exception scriptFailure(Job j) {
+        return hasRoot() ? err("FAILED", tail(j.log)) : err("NOROOT", "Root went away while run.sh was running");
+    }
+
+    /** Waits for run.sh to report success. Silence or too long is reported, never assumed fine. */
     private void awaitReady(Job j) throws Exception {
-        if (j.proc == null) return;
-        long deadline = System.currentTimeMillis() + 240000;
-        while (System.currentTimeMillis() < deadline) {
+        Process p = j.proc;
+        if (p == null) return;
+        long start = System.currentTimeMillis(), rootCheck = start;
+        while (true) {
+            check(j);
             if (marker(j.log, "injection ok") || marker(j.log, "injected")) return;
-            if (!j.proc.isAlive()) {
-                if (j.proc.exitValue() != 0 && !marker(j.log, "ok")) throw new Exception(tail(j.log));
+            if (!p.isAlive()) {
+                Thread.sleep(300);                      // let the last lines arrive
+                if (marker(j.log, "injection ok") || marker(j.log, "injected")) return;
+                if (p.exitValue() != 0) throw scriptFailure(j);
                 return;
+            }
+            long now = System.currentTimeMillis();
+            if (now - rootCheck > 20000) {
+                rootCheck = now;
+                if (!hasRoot()) throw err("NOROOT", "Root went away while run.sh was running");
+            }
+            if (now - Math.max(j.lastOutput, start) > 60000 || now - start > 180000) {
+                boolean quiet;
+                synchronized (j.log) { quiet = j.log.toString().trim().isEmpty(); }
+                throw err("STUCK", quiet ? "No output from run.sh" : tail(j.log));
             }
             Thread.sleep(300);
         }
-        // Still running after the script's own timeout: treat as started.
     }
 
     // ---- helpers ----

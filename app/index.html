@@ -303,8 +303,15 @@ const backend = window.LoaderBackend || {
   // Real app, per kind:  download = fetch version.zip;  verify = compare sha256;
   //   extract = unzip into the launcher's own folder;  run = su -c "sh <folder>/<entry>" (entry is the pack's run.sh);
   //   wait = read the script's output until it reports the game is injected.
-  async task(kind){ await sleep({download:850, verify:350, extract:450, run:700, wait:900}[kind] || 300); },
-  async stop(){ await sleep(120); }
+  async task(kind){
+    await sleep({download:850, verify:350, extract:450, run:700, wait:900}[kind] || 300);
+    // Preview only: ?err=noroot|stuck|failed|missing|download|badpack acts out a failure; &times=1 fails once.
+    const e = q.get("err"), at = {noroot:"run", stuck:"wait", failed:"wait", missing:"run", download:"download", badpack:"extract"}[e];
+    if (at === kind && (this.failed = (this.failed || 0) + 1) <= (+q.get("times") || 99))
+      throw new Error(e === "download" ? "Download failed (HTTP 500)" : e.toUpperCase() + ": simulated " + e);
+  },
+  async stop(){ await sleep(120); },
+  async checkRoot(){ return q.get("err") !== "gone"; }
 };
 
 /* ---------- state ---------- */
@@ -382,7 +389,7 @@ function shell(){
     : `<span class="cur">${r === "settings" ? "Settings" : "Library"}</span>`;
   const rg = game(running), jg = job && game(job.id);
   $("status").innerHTML =
-    (jg ? `<div class="pill job"><span class="spin"></span>${esc(jg.name)}<div class="mini"><i style="width:${job.pct}%"></i></div></div>`
+    (jg ? `<div class="pill job"><span class="spin"></span>${esc(jg.name)}<div class="mini"><i style="width:${job.pct}%"></i></div><button data-cancel>Cancel</button></div>`
       : rg ? `<div class="pill job on"><i class="dot"></i>${esc(rg.name)} running<button data-stop>Stop</button></div>`
       : booted ? `<div class="pill"><i class="dot"></i>No game running</div>` : "") +
     `<div class="pill${rooted ? " on" : ""}"><i class="dot"></i>${rooted ? "Superuser granted" : "Superuser not granted"}</div>`;
@@ -609,26 +616,129 @@ function pSettings(){
 }
 
 /* ---------- start / stop ---------- */
+let attempt = 0;                       // goes up on every start and cancel; older ones then stay quiet
+const FETCH = ["download", "verify", "extract"];
+async function quietStop(g){ try { await backend.stop(g); } catch(e){} }
 async function play(g){
   if (job) return;
-  if (running === g.id){ await backend.stop(g); running = null; render(); return; }
+  if (running === g.id){ await quietStop(g); running = null; render(); return; }
   if (!entry(ver(g))) return;
-  const my = gen, v = ver(g), need = installed[g.id] !== v.version;
-  const steps = (need ? [["download", "Downloading " + base(v.zip)], ["verify", "Verifying checksum"], ["extract", "Extracting pack"]] : []).concat([["run", "Running " + base(entry(v)) + " as root"], ["wait", "Waiting for " + g.name]]);
-  for (let i = 0; i < steps.length; i++){
-    job = {id: g.id, label: steps[i][1], pct: Math.round(100 * (i + .5) / steps.length)}; render();
+  start(g, ver(g));
+}
+async function cancel(){
+  const g = job && game(job.id); if (!g) return;
+  ++attempt; job = null; render();
+  await quietStop(g);
+}
+// Error codes come from the app as "CODE: detail"; anything without one is a plain failure.
+function parseError(e){
+  const text = String(e && e.message || e), m = text.match(/^([A-Z]+): ([\s\S]*)$/);
+  return m ? {code:m[1], detail:m[2]} : {code:"", detail:text};
+}
+async function start(g, v){
+  const my = gen, me = ++attempt, stale = () => gen !== my || me !== attempt;
+  const all = FETCH.concat(["run", "wait"]);
+  let steps = installed[g.id] === v.version ? ["run", "wait"] : all;
+  const labels = {download:"Downloading " + base(v.zip), verify:"Verifying checksum", extract:"Extracting pack", run:"Running " + base(entry(v)) + " as root", wait:"Waiting for " + g.name};
+  let fetches = 0, reruns = 0, fetchedAgain = false, note = "";
+  if (running && running !== g.id) running = null;
+  for (let i = 0; i < steps.length;){
+    const kind = steps[i];
+    job = {id: g.id, label: labels[kind] + note, pct: Math.round(100 * (i + .5) / steps.length)}; render();
     if (q.get("holdjob") && i === 1) await new Promise(() => {});
-    await backend.task(steps[i][0], g, v);
-    if (gen !== my) return;
+    try {
+      await backend.task(kind, g, v);
+      if (stale()) return;
+      i++; continue;
+    } catch(e){
+      if (stale()) return;
+      const {code, detail} = parseError(e);
+      if (code === "MISSING" && !fetchedAgain){            // files are gone: fetch the pack again
+        fetchedAgain = true; delete installed[g.id]; save(); steps = all; i = 0; continue;
+      }
+      if (FETCH.includes(kind) && code !== "BADPACK" && fetches < 2){
+        note = " (try " + (++fetches + 1) + " of 3)"; i = 0;
+        job = {id: g.id, label: "Retrying" + note, pct: 0}; render();
+        await sleep(1200 * fetches); if (stale()) return; continue;
+      }
+      if (code === "FAILED" && reruns < 1){                // one quiet second go for run.sh
+        reruns++; note = " (second try)";
+        await quietStop(g); if (stale()) return;
+        i = steps.indexOf("run"); continue;
+      }
+      job = null; render();
+      const pick = await problem(code, kind, detail);
+      if (stale()) return;
+      if (pick === "wait") continue;
+      if (pick === "working") break;
+      await quietStop(g); if (stale()) return;
+      if (pick === "retry") return start(g, v);
+      render(); return;
+    }
   }
+  rooted = true;                        // run.sh only starts with root
   installed[g.id] = v.version; save(); running = g.id; job = null; render();
 }
+
+/* ---------- problem popups ---------- */
+function problem(code, kind, detail){
+  const i = window.__rootInfo || {}, mgr = i.manager && i.manager !== "none found" ? i.manager : sys.manager && sys.manager !== "Simulated" && sys.manager !== "none found" ? sys.manager : "";
+  let title, text, btns;
+  if (code === "NOROOT"){
+    rooted = false; shell();
+    title = "Superuser gone";
+    text = CFG.name + " does not have root any more. Switch it back on in " + (mgr || "your root manager") + ", then try again.";
+    btns = (mgr && backend.openManager ? [["manager", "Open " + mgr]] : []).concat([["root", "Try again"], ["close", "Close"]]);
+  } else if (code === "STUCK"){
+    title = "run.sh looks stuck";
+    text = "It has not reported that the mods loaded. If they are working in the game, choose It's working.";
+    btns = [["retry", "Try again"], ["wait", "Keep waiting"], ["working", "It's working"], ["close", "Stop"]];
+  } else {
+    title = FETCH.includes(kind) ? (code === "BADPACK" ? "This pack is broken" : kind === "extract" ? "Could not unpack" : "Download failed") : "run.sh failed";
+    text = code === "BADPACK" ? "Trying again will not help until a fixed version is uploaded." : FETCH.includes(kind) ? "It did not work after 3 tries. Check the connection and try again." : "The start script stopped with an error.";
+    btns = code === "BADPACK" ? [["close", "Close"]] : [["retry", "Try again"], ["close", "Close"]];
+  }
+  return new Promise(res => {
+    modal.innerHTML = `<div class="dlg" role="alertdialog" aria-label="${esc(title)}"><div class="hd">${ic.alert}${esc(title)}</div><div class="bd">
+      <p style="margin-top:0">${esc(text)}</p>
+      ${detail ? `<div class="why" style="text-align:left;margin:12px 0 0">${esc(detail)}</div>` : ""}
+      <div class="ft" style="justify-content:flex-end;flex-wrap:wrap">${btns.map((b, n) => `<button class="b${n ? "" : " brand"}" data-pick="${b[0]}">${esc(b[1])}</button>`).join("")}</div></div></div>`;
+    modal.classList.add("show");
+    const close = v => { modal.classList.remove("show"); modal.innerHTML = ""; res(v); };
+    modal.querySelectorAll("[data-pick]").forEach(b => b.onclick = async () => {
+      const p = b.dataset.pick;
+      if (p === "manager") return backend.openManager();   // stay open for when they come back
+      close(p);
+    });
+    // Asking for root again opens its own window, then carries on if it was given.
+    const again = modal.querySelector('[data-pick="root"]');
+    if (again) again.onclick = async () => {
+      modal.classList.remove("show"); modal.innerHTML = "";
+      const ok = await rootDialog();
+      if (ok){ rooted = true; shell(); }
+      res(ok ? "retry" : "close");
+    };
+  });
+}
+
+// Back from another app: notice if root was switched off in the meantime.
+let checking = false, lastCheck = 0;
+async function watchRoot(){
+  if (document.hidden || checking || !booted || !rooted || job || modal.classList.contains("show") || !backend.checkRoot || Date.now() - lastCheck < 5000) return;
+  checking = true;
+  try {
+    if (!await backend.checkRoot() && !job && !modal.classList.contains("show")) await problem("NOROOT", "", "");
+  } catch(e){}
+  checking = false; lastCheck = Date.now();
+}
+addEventListener("focus", watchRoot); document.addEventListener("visibilitychange", watchRoot);
 
 /* ---------- clicks ---------- */
 stage.addEventListener("click", e => {
   const t = s => e.target.closest(s);
   let x;
   if ((x = t("[data-play]"))){ e.stopPropagation(); play(game(x.dataset.play)); }
+  else if (t("[data-cancel]")) cancel();
   else if (t("[data-stop]")){ const g = game(running); if (g) play(g); }
   else if ((x = t("[data-game]"))) go("game", x.dataset.game);
   else if ((x = t("[data-go]"))) go(x.dataset.go);

@@ -30,6 +30,7 @@
       });
     },
     openManager: function () { return call("openManager"); },
+    checkRoot: function () { return call("checkRoot"); },
     task: function (kind, g, v) { return call("task", JSON.stringify({kind: kind, version: v, game: {id: g.id, name: g.name, "package": g.package}})); },
     stop: function (g) { return call("stop", JSON.stringify({game: {id: g.id}})); }
   };
