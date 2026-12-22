@@ -88,6 +88,120 @@
           ]
         }
       ]
+    },
+    {
+      "id": "lethal-ape",
+      "name": "Lethal Ape",
+      "package": "com.SigmaCatStudios.LethalApe",
+      "description": "Lethal Ape Modded By Aspen",
+      "cover": "games/lethal-ape/cover.webp",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-22",
+          "zip": "https://github.com/stripesvr/kernel-launcher/releases/download/lethal-ape-v1.0.0/mods-1.0.0.zip",
+          "size": 2229161,
+          "sha256": "5508fe554872962947a0a7fb09ac17e463351a05fd6a052299a753edc9c96da3",
+          "entry": "LethalApeRootMenu/run.sh",
+          "notes": [
+            "menu"
+          ],
+          "files": [
+            {
+              "name": "LethalApeRootMenu/build.sh",
+              "size": 1902
+            },
+            {
+              "name": "LethalApeRootMenu/libs/la_injector",
+              "size": 2249208
+            },
+            {
+              "name": "LethalApeRootMenu/libs/libs1lents.so",
+              "size": 899720
+            },
+            {
+              "name": "LethalApeRootMenu/README.md",
+              "size": 2411
+            },
+            {
+              "name": "LethalApeRootMenu/run.sh",
+              "size": 10877
+            },
+            {
+              "name": "LethalApeRootMenu/src/imgui/imconfig.h",
+              "size": 11412
+            },
+            {
+              "name": "LethalApeRootMenu/src/imgui/imgui.cpp",
+              "size": 879868
+            },
+            {
+              "name": "LethalApeRootMenu/src/imgui/imgui.h",
+              "size": 376674
+            },
+            {
+              "name": "LethalApeRootMenu/src/imgui/imgui_draw.cpp",
+              "size": 241405
+            },
+            {
+              "name": "LethalApeRootMenu/src/imgui/imgui_internal.h",
+              "size": 271906
+            },
+            {
+              "name": "LethalApeRootMenu/src/imgui/imgui_tables.cpp",
+              "size": 248963
+            },
+            {
+              "name": "LethalApeRootMenu/src/imgui/imgui_widgets.cpp",
+              "size": 519217
+            },
+            {
+              "name": "LethalApeRootMenu/src/imgui/imstb_rectpack.h",
+              "size": 20971
+            },
+            {
+              "name": "LethalApeRootMenu/src/imgui/imstb_textedit.h",
+              "size": 58597
+            },
+            {
+              "name": "LethalApeRootMenu/src/imgui/imstb_truetype.h",
+              "size": 204570
+            },
+            {
+              "name": "LethalApeRootMenu/src/imgui/NOTICE-imgui.txt",
+              "size": 1307
+            },
+            {
+              "name": "LethalApeRootMenu/src/injector.c",
+              "size": 31157
+            },
+            {
+              "name": "LethalApeRootMenu/src/la_mods.h",
+              "size": 48110
+            },
+            {
+              "name": "LethalApeRootMenu/src/menu.cpp",
+              "size": 86997
+            },
+            {
+              "name": "LethalApeRootMenu/src/mr_fonts.h",
+              "size": 467162
+            },
+            {
+              "name": "LethalApeRootMenu/src/mr_ui.h",
+              "size": 65493
+            },
+            {
+              "name": "LethalApeRootMenu/src/swrender.cpp",
+              "size": 14665
+            },
+            {
+              "name": "LethalApeRootMenu/src/swrender.h",
+              "size": 711
+            }
+          ]
+        }
+      ]
     }
   ],
   "app": {
