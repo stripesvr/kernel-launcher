@@ -208,7 +208,7 @@
       "name": "Animal Company",
       "package": "woosterGames.animalCompany",
       "description": "Bunimod for Animal Company",
-      "cover": "",
+      "cover": "games/animal-company/cover.webp",
       "versions": [
         {
           "version": "1.0.2",
