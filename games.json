@@ -202,6 +202,44 @@
           ]
         }
       ]
+    },
+    {
+      "id": "animal-company",
+      "name": "Animal Company",
+      "package": "com.woosterGames.animalCompany",
+      "description": "Bunimod for Animal Company",
+      "cover": "",
+      "versions": [
+        {
+          "version": "1.0.1",
+          "date": "2026-12-22",
+          "zip": "https://github.com/stripesvr/kernel-launcher/releases/download/animal-company-v1.0.1/mods-1.0.1.zip",
+          "size": 54095880,
+          "sha256": "cb6dd79fa24ba228b2d3f2b93b91a005bfe6eab73bbfa444514f3ffb608752d7",
+          "entry": "BuniModRootMenu/run.sh",
+          "notes": [
+            "BuniMod root pack: run.sh + injector + libbunimod.so, same layout as LethalApeRootMenu"
+          ],
+          "files": [
+            {
+              "name": "BuniModRootMenu/README.md",
+              "size": 908
+            },
+            {
+              "name": "BuniModRootMenu/run.sh",
+              "size": 10332
+            },
+            {
+              "name": "BuniModRootMenu/libs/buni_injector",
+              "size": 2249208
+            },
+            {
+              "name": "BuniModRootMenu/libs/libbunimod.so",
+              "size": 64636216
+            }
+          ]
+        }
+      ]
     }
   ],
   "app": {
