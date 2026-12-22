@@ -202,6 +202,30 @@
           ]
         }
       ]
+    },
+    {
+      "id": "animal-company",
+      "name": "Animal Company",
+      "package": "com.woosterGames.animalCompany",
+      "description": "Bunimod for Animal Company",
+      "cover": "",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-21",
+          "zip": "https://github.com/stripesvr/kernel-launcher/releases/download/animal-company-v1.0.0/mods-1.0.0.zip",
+          "size": 53144318,
+          "sha256": "d849903835f887a7f67978da630d01c78168b817ba5a28f26ef8d7d5d317b43a",
+          "entry": "",
+          "notes": [],
+          "files": [
+            {
+              "name": "libbunimod.so",
+              "size": 64636216
+            }
+          ]
+        }
+      ]
     }
   ],
   "app": {
