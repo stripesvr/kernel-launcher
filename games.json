@@ -616,6 +616,82 @@
           ]
         }
       ]
+    },
+    {
+      "id": "scary-baboon",
+      "name": "Scary Baboon",
+      "package": "om.dsvr.CreepyBaboon",
+      "description": "mod menu for scary baboon",
+      "cover": "games/scary-baboon/cover.webp",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-23",
+          "zip": "https://github.com/stripesvr/kernel-launcher/releases/download/scary-baboon-v1.0.0/mods-1.0.0.zip",
+          "size": 52504989,
+          "sha256": "7286e40faf6826c6149c447927d7ee368010e94a7f2b858d7c37cf8f5d59e5ab",
+          "entry": "ScaryBaboonRoot/run.sh",
+          "notes": [],
+          "files": [
+            {
+              "name": "ScaryBaboonRoot/README.md",
+              "size": 3079
+            },
+            {
+              "name": "ScaryBaboonRoot/build.sh",
+              "size": 1465
+            },
+            {
+              "name": "ScaryBaboonRoot/run.sh",
+              "size": 16294
+            },
+            {
+              "name": "ScaryBaboonRoot/android/agent.js",
+              "size": 409132
+            },
+            {
+              "name": "ScaryBaboonRoot/android/vendor/frida-inject",
+              "size": 58604792
+            },
+            {
+              "name": "ScaryBaboonRoot/android/vendor/frida-inject.sha256",
+              "size": 92
+            },
+            {
+              "name": "ScaryBaboonRoot/libs/launcher_boot.js",
+              "size": 213
+            },
+            {
+              "name": "ScaryBaboonRoot/libs/launcher_tail.js",
+              "size": 115
+            },
+            {
+              "name": "ScaryBaboonRoot/libs/libscarybaboon.js",
+              "size": 409132
+            },
+            {
+              "name": "ScaryBaboonRoot/libs/scarybaboon_injector",
+              "size": 58604792
+            },
+            {
+              "name": "ScaryBaboonRoot/libs/scarybaboon_injector.sha256",
+              "size": 92
+            },
+            {
+              "name": "ScaryBaboonRoot/scripts/build-agent.sh",
+              "size": 766
+            },
+            {
+              "name": "ScaryBaboonRoot/src/frida-il2cpp-bridge.js",
+              "size": 158269
+            },
+            {
+              "name": "ScaryBaboonRoot/src/scarybaboonmods.ts",
+              "size": 263886
+            }
+          ]
+        }
+      ]
     }
   ],
   "app": {
