@@ -271,6 +271,64 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ug",
+      "name": "UG",
+      "package": "com.ContinuumXR.UG",
+      "description": "Mod Menu For UG, Super Overpowered\nLoad Into Game, Then Run!",
+      "cover": "games/ug/cover.webp",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-23",
+          "zip": "https://github.com/stripesvr/kernel-launcher/releases/download/ug-v1.0.0/mods-1.0.0.zip",
+          "size": 24686697,
+          "sha256": "fdae6b9407d9a0b9be125f31366d7f9240a10cfd889a81a760468c57bd3ba207",
+          "entry": "UGRootMenu/run.sh",
+          "notes": [
+            "Made The Mod Menu, Working"
+          ],
+          "files": [
+            {
+              "name": "UGRootMenu/README.md",
+              "size": 2170
+            },
+            {
+              "name": "UGRootMenu/build.sh",
+              "size": 1394
+            },
+            {
+              "name": "UGRootMenu/run.sh",
+              "size": 9674
+            },
+            {
+              "name": "UGRootMenu/libs/libug.js",
+              "size": 167215
+            },
+            {
+              "name": "UGRootMenu/libs/ug_injector",
+              "size": 53284080
+            },
+            {
+              "name": "UGRootMenu/src/UGModMenu.ts",
+              "size": 92431
+            },
+            {
+              "name": "UGRootMenu/src/frida-il2cpp-bridge.js",
+              "size": 74967
+            },
+            {
+              "name": "UGRootMenu/src/launcher_boot.js",
+              "size": 199
+            },
+            {
+              "name": "UGRootMenu/src/launcher_tail.js",
+              "size": 109
+            }
+          ]
+        }
+      ]
     }
   ],
   "app": {
