@@ -556,6 +556,36 @@
       "cover": "games/animal-company/cover.webp",
       "versions": [
         {
+          "version": "1.0.4",
+          "date": "2026-12-23",
+          "zip": "https://github.com/stripesvr/kernel-launcher/releases/download/animal-company-v1.0.4/mods-1.0.4.zip",
+          "size": 71565931,
+          "sha256": "5ecdccdb873105479494ca23d664f874db92c8319ef2bbae003a080119987804",
+          "entry": "BuniModRootMenu/run.sh",
+          "notes": [
+            "BuniMod root pack: run.sh + injector + libbunimod.so, same layout as LethalApeRootMenu",
+            "v1.0.4: new BuniMod menu update (libbunimod.so replaced; same injector and run.sh as v1.0.3)"
+          ],
+          "files": [
+            {
+              "name": "BuniModRootMenu/README.md",
+              "size": 904
+            },
+            {
+              "name": "BuniModRootMenu/run.sh",
+              "size": 10328
+            },
+            {
+              "name": "BuniModRootMenu/libs/buni_injector",
+              "size": 2250608
+            },
+            {
+              "name": "BuniModRootMenu/libs/libbunimod.so",
+              "size": 86975248
+            }
+          ]
+        },
+        {
           "version": "1.0.3",
           "date": "2026-12-22",
           "zip": "https://github.com/stripesvr/kernel-launcher/releases/download/animal-company-v1.0.3/mods-1.0.3.zip",
