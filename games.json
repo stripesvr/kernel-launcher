@@ -646,6 +646,194 @@
           ]
         }
       ]
+    },
+    {
+      "id": "scary-baboon",
+      "name": "Scary Baboon",
+      "package": "com.BabTeam.Baboon",
+      "description": "Game Modded By Stripes And JKLModz",
+      "cover": "games/scary-baboon/cover.webp",
+      "versions": [
+        {
+          "version": "1.0.2",
+          "date": "2026-12-24",
+          "zip": "https://github.com/stripesvr/kernel-launcher/releases/download/scary-baboon-v1.0.2/mods-1.0.2.zip",
+          "size": 3054927,
+          "sha256": "4344fba1c777e68104d01e61e2821d7777cc1ec1733aa58b6cd6cc8947289d55",
+          "entry": "ScaryBaboonRootMenu/run.sh",
+          "notes": [],
+          "files": [
+            {
+              "name": "ScaryBaboonRootMenu/README.md",
+              "size": 5293
+            },
+            {
+              "name": "ScaryBaboonRootMenu/build.sh",
+              "size": 2176
+            },
+            {
+              "name": "ScaryBaboonRootMenu/run.sh",
+              "size": 11557
+            },
+            {
+              "name": "ScaryBaboonRootMenu/libs/libscarybaboon.so",
+              "size": 958152
+            },
+            {
+              "name": "ScaryBaboonRootMenu/libs/sb_injector",
+              "size": 2249400
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/imgui/NOTICE-imgui.txt",
+              "size": 1307
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/imgui/imconfig.h",
+              "size": 11412
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/imgui/imgui.cpp",
+              "size": 879868
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/imgui/imgui.h",
+              "size": 376674
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/imgui/imgui_draw.cpp",
+              "size": 241405
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/imgui/imgui_internal.h",
+              "size": 271906
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/imgui/imgui_tables.cpp",
+              "size": 248963
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/imgui/imgui_widgets.cpp",
+              "size": 519217
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/imgui/imstb_rectpack.h",
+              "size": 20971
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/imgui/imstb_textedit.h",
+              "size": 58597
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/imgui/imstb_truetype.h",
+              "size": 204570
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/injector.c",
+              "size": 30893
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/menu.cpp",
+              "size": 81157
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/mr_fonts.h",
+              "size": 467162
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/mr_ui.h",
+              "size": 79755
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/sb_mods.h",
+              "size": 56362
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/sb_prefabs.h",
+              "size": 10549
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/swrender.cpp",
+              "size": 14665
+            },
+            {
+              "name": "ScaryBaboonRootMenu/src/swrender.h",
+              "size": 717
+            },
+            {
+              "name": "ScaryBaboonRootMenu/previews/00_all_tabs.png",
+              "size": 313397
+            },
+            {
+              "name": "ScaryBaboonRootMenu/previews/00_movement.png",
+              "size": 32395
+            },
+            {
+              "name": "ScaryBaboonRootMenu/previews/01_misc.png",
+              "size": 31563
+            },
+            {
+              "name": "ScaryBaboonRootMenu/previews/02_op.png",
+              "size": 34892
+            },
+            {
+              "name": "ScaryBaboonRootMenu/previews/03_weapons.png",
+              "size": 32489
+            },
+            {
+              "name": "ScaryBaboonRootMenu/previews/04_vfx.png",
+              "size": 38012
+            },
+            {
+              "name": "ScaryBaboonRootMenu/previews/05_monsters.png",
+              "size": 24331
+            },
+            {
+              "name": "ScaryBaboonRootMenu/previews/06_spawner.png",
+              "size": 33047
+            },
+            {
+              "name": "ScaryBaboonRootMenu/previews/07_player.png",
+              "size": 26164
+            },
+            {
+              "name": "ScaryBaboonRootMenu/previews/08_physics.png",
+              "size": 27927
+            },
+            {
+              "name": "ScaryBaboonRootMenu/previews/09_cosmetics.png",
+              "size": 36863
+            },
+            {
+              "name": "ScaryBaboonRootMenu/previews/10_room.png",
+              "size": 27442
+            },
+            {
+              "name": "ScaryBaboonRootMenu/previews/11_audio.png",
+              "size": 33045
+            },
+            {
+              "name": "ScaryBaboonRootMenu/previews/12_all_players.png",
+              "size": 29087
+            },
+            {
+              "name": "ScaryBaboonRootMenu/previews/13_user.png",
+              "size": 30260
+            },
+            {
+              "name": "ScaryBaboonRootMenu/previews/14_settings.png",
+              "size": 36733
+            },
+            {
+              "name": "ScaryBaboonRootMenu/previews/15_movement_active.png",
+              "size": 32259
+            },
+            {
+              "name": "ScaryBaboonRootMenu/previews/16_op_active.png",
+              "size": 34705
+            }
+          ]
+        }
+      ]
     }
   ],
   "app": {
