@@ -864,6 +864,190 @@
           ]
         }
       ]
+    },
+    {
+      "id": "animal-rivals",
+      "name": "Animal Rivals",
+      "package": "com.dogelabs.deadeye",
+      "description": "stripes mod son",
+      "cover": "games/animal-rivals/cover.jpg",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-25",
+          "zip": "https://github.com/stripesvr/kernel-launcher/releases/download/animal-rivals-v1.0.0/mods-1.0.0.zip",
+          "size": 2353278,
+          "sha256": "96acc612717bd234559ad2b1d18e9e343458661423c46c969a7f392173f48470",
+          "entry": "StripesARMenu/run.sh",
+          "notes": [],
+          "files": [
+            {
+              "name": "StripesARMenu/build.sh",
+              "size": 2360
+            },
+            {
+              "name": "StripesARMenu/libs/ar_injector",
+              "size": 2249376
+            },
+            {
+              "name": "StripesARMenu/libs/libstripesarmenu.so",
+              "size": 1478808
+            },
+            {
+              "name": "StripesARMenu/README.md",
+              "size": 13874
+            },
+            {
+              "name": "StripesARMenu/run.sh",
+              "size": 10613
+            },
+            {
+              "name": "StripesARMenu/src/armenu.cpp",
+              "size": 8232
+            },
+            {
+              "name": "StripesARMenu/src/ar_api_order.h",
+              "size": 8752
+            },
+            {
+              "name": "StripesARMenu/src/ar_base.h",
+              "size": 28754
+            },
+            {
+              "name": "StripesARMenu/src/ar_combat.h",
+              "size": 53173
+            },
+            {
+              "name": "StripesARMenu/src/ar_engine.h",
+              "size": 7079
+            },
+            {
+              "name": "StripesARMenu/src/ar_move.h",
+              "size": 48625
+            },
+            {
+              "name": "StripesARMenu/src/ar_visual.h",
+              "size": 25483
+            },
+            {
+              "name": "StripesARMenu/src/injector.c",
+              "size": 31168
+            },
+            {
+              "name": "StripesARMenu/src/menu.cpp",
+              "size": 79615
+            },
+            {
+              "name": "StripesARMenu/src/mr_mods.h",
+              "size": 9101
+            },
+            {
+              "name": "StripesARMenu/src/ui/audio.h",
+              "size": 7201
+            },
+            {
+              "name": "StripesARMenu/src/ui/dots.h",
+              "size": 4156
+            },
+            {
+              "name": "StripesARMenu/src/ui/draw.h",
+              "size": 12368
+            },
+            {
+              "name": "StripesARMenu/src/ui/font_data.h",
+              "size": 79637
+            },
+            {
+              "name": "StripesARMenu/src/ui/imgui/imconfig.h",
+              "size": 11274
+            },
+            {
+              "name": "StripesARMenu/src/ui/imgui/imgui.cpp",
+              "size": 863079
+            },
+            {
+              "name": "StripesARMenu/src/ui/imgui/imgui.h",
+              "size": 372960
+            },
+            {
+              "name": "StripesARMenu/src/ui/imgui/imgui_draw.cpp",
+              "size": 236731
+            },
+            {
+              "name": "StripesARMenu/src/ui/imgui/imgui_internal.h",
+              "size": 268328
+            },
+            {
+              "name": "StripesARMenu/src/ui/imgui/imgui_tables.cpp",
+              "size": 244496
+            },
+            {
+              "name": "StripesARMenu/src/ui/imgui/imgui_widgets.cpp",
+              "size": 508907
+            },
+            {
+              "name": "StripesARMenu/src/ui/imgui/imstb_rectpack.h",
+              "size": 20344
+            },
+            {
+              "name": "StripesARMenu/src/ui/imgui/imstb_textedit.h",
+              "size": 57128
+            },
+            {
+              "name": "StripesARMenu/src/ui/imgui/imstb_truetype.h",
+              "size": 199485
+            },
+            {
+              "name": "StripesARMenu/src/ui/imgui/LICENSE.txt",
+              "size": 1083
+            },
+            {
+              "name": "StripesARMenu/src/ui/LICENSE-StripesIMGUI.txt",
+              "size": 1066
+            },
+            {
+              "name": "StripesARMenu/src/ui/licenses/Roboto.txt",
+              "size": 11357
+            },
+            {
+              "name": "StripesARMenu/src/ui/look.h",
+              "size": 33521
+            },
+            {
+              "name": "StripesARMenu/src/ui/png.h",
+              "size": 4909
+            },
+            {
+              "name": "StripesARMenu/src/ui/show.h",
+              "size": 18213
+            },
+            {
+              "name": "StripesARMenu/src/ui/sound.h",
+              "size": 21082
+            },
+            {
+              "name": "StripesARMenu/src/ui/stripes.cpp",
+              "size": 23091
+            },
+            {
+              "name": "StripesARMenu/src/ui/stripes.h",
+              "size": 8711
+            },
+            {
+              "name": "StripesARMenu/src/ui/swrender.cpp",
+              "size": 26825
+            },
+            {
+              "name": "StripesARMenu/src/ui/swrender.h",
+              "size": 1176
+            },
+            {
+              "name": "StripesARMenu/src/ui/theme.h",
+              "size": 4709
+            }
+          ]
+        }
+      ]
     }
   ],
   "app": {
