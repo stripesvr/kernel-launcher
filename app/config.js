@@ -1,8 +1,8 @@
-// One place to rename the loader and point it at your GitHub repository.
+// HUSK branding and catalog source.
 window.CONFIG = {
-  name: "Kernel Launcher",
-  tagline: "Mod loader",
-  version: "0.3.0",          // loader version
-  repo: "stripesvr/kernel-launcher",
+  name: "HUSK",
+  tagline: "Game mod hub",
+  version: "0.3.0",
+  repo: "acid-sub2scoutvr/husk",
   branch: "main"
 };
