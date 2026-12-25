@@ -1,4 +1,4 @@
-# Kernel Launcher
+# HUSK
 
 A mod loader UI for rooted Android, plus the catalog it reads from. This repository is the UI only: nothing here touches a device yet.
 
@@ -72,8 +72,8 @@ Note on app updates: for one APK to install over another on the device, both mus
 
 ## Where it lives
 
-- Repository: https://github.com/stripesvr/kernel-launcher
-- Website: https://stripesvr.github.io/kernel-launcher/
+- Repository: https://github.com/acid-sub2scoutvr/husk
+- Website: https://acid-sub2scoutvr.github.io/husk/
 
 ## The Android app
 
